@@ -24,6 +24,23 @@ def check_ticker_live(tk):
     except Exception:
         return False, "", "", ""
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_52w_fallback(tickers):
+    lo_fb, hi_fb = {}, {}
+    if not tickers:
+        return lo_fb, hi_fb
+    try:
+        data = yf.download(tickers, period="1y", interval="1d", group_by="ticker", progress=False)
+        for tk in tickers:
+            sub = data[tk] if len(tickers) > 1 else data
+            if not sub.empty and "Low" in sub and "High" in sub:
+                lo_val = sub["Low"].dropna()
+                hi_val = sub["High"].dropna()
+                if not lo_val.empty: lo_fb[tk] = float(lo_val.min())
+                if not hi_val.empty: hi_fb[tk] = float(hi_val.max())
+    except Exception:
+        pass
+    return lo_fb, hi_fb
 n1, n2, n3, n4, n5 = st.columns(5)
 if n1.button("⬅️ Meniu Principal", use_container_width=True): st.switch_page("app.py")
 if n2.button("📈 Portofoliu XTB", use_container_width=True): st.switch_page("pages/1_Portofoliu_XTB.py")
@@ -114,13 +131,13 @@ if st.session_state.w_del:
                 st.session_state.w_del = False; st.cache_data.clear(); st.rerun()
         else:
             st.error("❌ Lista Watchlist este deja goală.")
-
 df = df[df["Ticker"].astype(str).str.strip() != ""].copy()
 tks = df["Ticker"].astype(str).unique().tolist()
 acurr = sorted([x for x in df["Currency"].astype(str).unique().tolist() if x.strip()]) or ["EUR", "USD"]
 prices, changes, rsim, smam, _ = fetch_data(tks, list(set(acurr + ["EUR", "USD", "GBP"])))
 adiv = fetch_annual_dividends(tks)
 pe_map, lo_map, hi_map = fetch_fundamentals(tks)
+lo_fb, hi_fb = get_52w_fallback(tks)
 
 df[t_col] = pd.to_numeric(df.get(t_col, 0.0), errors="coerce").fillna(0.0).astype(float)
 df["XTB_P"] = df["Ticker"].astype(str).str.upper().map(xtb_avg)
@@ -134,17 +151,17 @@ df["vs_Target"] = np.where((df[t_col] > 0) & df["Current Price"].notna(), (df["C
 df["Div_Sh"] = pd.to_numeric(df["Ticker"].map(adiv), errors="coerce").fillna(0.0).astype(float)
 df["Div_Y"] = np.where((df["Current Price"] > 0) & (df["Div_Sh"] > 0), (df["Div_Sh"] / df["Current Price"]) * 100, np.nan).astype(float)
 df["PE_Ratio"] = df["Ticker"].map(pe_map).fillna("")
-df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce")
-df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce")
+df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce").fillna(df["Ticker"].map(lo_fb))
+df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce").fillna(df["Ticker"].map(hi_fb))
 
 v = df.sort_values(by="Ticker", ascending=True)
 fyoc = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f"{float(x):.2f}%"
 f_avg = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f_price(x)
 
 if not v.empty:
-    cols = ["Ticker", "Company", "Currency", "Sector", "vs_Target", t_col, "Current Price", "Low_52W", "High_52W", "PE_Ratio", "Div_Y", "RSI", "SMA_Pct", "Day_Pct"]
+    cols = ["Ticker", "Company", "Currency", "Sector", "vs_Target", t_col, "Current Price", "Low_52W", "High_52W", "PE_Ratio", "Div_Sh", "Div_Y", "RSI", "SMA_Pct", "Day_Pct"]
     disp = v.reindex(columns=cols).copy()
-    disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi %"]
-    fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi %": f_pct}
+    disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\n/ Acț.", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi %"]
+    fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\n/ Acț.": f_avg, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi %": f_pct}
     styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
     st.dataframe(styler, use_container_width=True, hide_index=True, height=620, column_config=compact_col_cfg(disp.columns))
