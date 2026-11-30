@@ -42,6 +42,7 @@ def load_csv(csv_path, cols):
         if c not in df.columns:
             df[c] = ""
     return df
+
 @st.cache_data(ttl=86400, show_spinner=False)
 def get_meta(t):
     try:
@@ -52,7 +53,6 @@ def get_meta(t):
         return str(comp), str(sec), str(curr).upper()
     except Exception:
         return t, "Altele", "EUR" if t.endswith(".DE") or "-EUR" in t else "USD"
-
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_data(tickers, currencies):
     prices, changes, rsim, smam, lo52m, hi52m = {}, {}, {}, {}, {}, {}
@@ -103,6 +103,7 @@ def fetch_data(tickers, currencies):
             pass
     st.session_state["_52w_cache"] = (lo52m, hi52m)
     return prices, changes, rsim, smam, fx
+
 @st.cache_data(ttl=86400, show_spinner=False)
 def _get_pe_single(t):
     try:
@@ -148,7 +149,6 @@ def fetch_annual_dividends(tickers):
         except Exception:
             pass
     return res
-
 def c_pnl(v):
     if pd.isna(v) or str(v).strip() == "": return ""
     try:
@@ -178,7 +178,51 @@ def clean_table(df, fmt_map):
     return out
 
 def compact_col_cfg(cols):
-    st.markdown("<style>div[data-testid='stDataFrame'] [role='columnheader'] {white-space: pre-line !important; text-align: center !important; line-height: 1.15 !important; font-size: 12px !important;}</style>", unsafe_allow_html=True)
+    st.markdown("""
+    <style>
+    div[data-testid='stDataFrame'] [role='columnheader'] {
+        white-space: pre-line !important;
+        text-align: center !important;
+        line-height: 1.15 !important;
+        font-size: 12px !important;
+    }
+
+    /* 📱 TELEFON (sub 768px) — Detectare automată */
+    @media (max-width: 768px) {
+        .block-container {
+            padding-left: 0.35rem !important;
+            padding-right: 0.35rem !important;
+            padding-top: 0.8rem !important;
+            padding-bottom: 1rem !important;
+        }
+        [data-testid="stDataFrame"] {
+            font-size: 15px !important;
+        }
+        [data-testid="stDataFrame"] td, [data-testid="stDataFrame"] th {
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 22px !important;
+        }
+        div[data-testid="stButton"] button {
+            padding: 0.4rem 0.6rem !important;
+        }
+    }
+
+    /* 📟 TABLETĂ (769px - 1024px) — Detectare automată */
+    @media (min-width: 769px) and (max-width: 1024px) {
+        .block-container {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+            padding-top: 1.2rem !important;
+        }
+        [data-testid="stDataFrame"] {
+            font-size: 14px !important;
+        }
+    }
+    </style>
+    """, unsafe_allow_html=True)
     cfg = {}
     for c in cols:
         if c == "Tiker":
@@ -194,9 +238,10 @@ def quick_del(df, req_cols, csv_path, key_prefix):
         tks = df["Ticker"].astype(str).tolist() if not df.empty else []
         if tks:
             c1, c2 = st.columns((3, 1))
-            sel = c1.selectbox("Alege simbolul de șters:", tks, key=f"del_s_{key_prefix}")
-            if c2.button("Șterge", key=f"del_b_{key_prefix}", type="primary"):
+            sel = c1.selectbox("Alege tikerul de șters:", tks, key=f"{key_prefix}_sel")
+            if c2.button("Confirmă ștergerea", type="primary", key=f"{key_prefix}_btn"):
                 ndf = df[df["Ticker"].astype(str) != sel].reindex(columns=req_cols)
-                save_csv_permanent(ndf, csv_path)
+                ok = save_csv_permanent(ndf, csv_path)
+                st.success(f"✅ {sel} a fost șters!" if ok else "❌ Eroare la salvare pe GitHub!")
                 st.cache_data.clear()
                 st.rerun()
