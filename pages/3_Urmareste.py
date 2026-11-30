@@ -2,7 +2,9 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import yfinance as yf
+import requests
 from pathlib import Path
+from streamlit_searchbox import st_searchbox
 from utils import save_csv_permanent, get_meta, fetch_data, fetch_annual_dividends, fetch_fundamentals, c_pnl, c_rsi, f_price, f_rsi, f_sma, f_pct, clean_table, compact_col_cfg
 
 st.set_page_config(page_title="Watchlist", layout="wide")
@@ -12,6 +14,24 @@ CSV_PATH, XTB_PATH = BASE / "watchlist.csv", BASE / "portfolio.csv"
 st.markdown("<style>div[data-testid='stButton'] button p {font-size: 15px !important; font-weight: 700 !important;}</style>", unsafe_allow_html=True)
 for k_ss in ("w_add", "w_del"):
     if k_ss not in st.session_state: st.session_state[k_ss] = False
+
+def search_yahoo_tickers(searchterm: str):
+    if not searchterm or len(searchterm.strip()) < 1:
+        return []
+    try:
+        url = f"https://yahoo.com{searchterm}&quotesCount=8&newsCount=0"
+        headers = {"User-Agent": "Mozilla/5.0"}
+        res = requests.get(url, headers=headers, timeout=4).json()
+        rezultate = []
+        for q in res.get("quotes", []):
+            sym = q.get("symbol", "")
+            name = q.get("shortname") or q.get("longname") or ""
+            exch = q.get("exchDisp") or q.get("exchange") or ""
+            if sym and name:
+                rezultate.append((f"{sym} — {name} ({exch})", sym))
+        return rezultate
+    except Exception:
+        return []
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def check_ticker_live(tk):
@@ -76,8 +96,21 @@ if h3.button("🗑️ Șterge tiker", use_container_width=True): st.session_stat
 
 if st.session_state.w_add:
     with st.container(border=True):
-        raw_tks = st.text_input("Scrie tikerul sau tikerele separate prin virgulă (ex: EPD, AAPL, VWCE.DE) și apasă Enter:", key="w_in_tks")
-        typed_list = list(dict.fromkeys([x.strip().upper() for x in raw_tks.split(",") if x.strip()]))
+        st.caption("🔍 Caută după nume sau simbol (ex: Apple, Coca-Cola, VWCE.DE) și alege din listă:")
+        selected_tk = st_searchbox(
+            search_yahoo_tickers,
+            placeholder="Începe să scrii numele companiei sau tikerul...",
+            key="w_searchbox"
+        )
+        raw_tks = st.text_input("Sau scrie manual unul sau mai multe tikere separate prin virgulă:", key="w_in_tks")
+        
+        typed_list = []
+        if selected_tk:
+            typed_list.append(str(selected_tk).strip().upper())
+        if raw_tks:
+            typed_list.extend([x.strip().upper() for x in raw_tks.split(",") if x.strip()])
+        typed_list = list(dict.fromkeys(typed_list))
+
         ex_set = set(df["Ticker"].astype(str).str.upper().tolist())
         if typed_list:
             for tk in typed_list:
@@ -88,11 +121,11 @@ if st.session_state.w_add:
                     if found:
                         st.success(f"✅ Recunoscut: **{tk}** — {comp} ({sec} • {curr})")
                     else:
-                        st.error(f"❌ Nerecunscut pe bursă: **{tk}** (verifică simbolul sau sufixul, ex: `.DE`, `.L`, `.MC`)")
+                        st.error(f"❌ Nerecunscut pe bursă: **{tk}**")
 
         if st.button("Salvează tikerele", type="primary"):
             if not typed_list:
-                st.error("❌ Nu ai introdus niciun simbol. Scrie cel puțin un tiker și apasă pe Salvează tikerele.")
+                st.error("❌ Selectează o companie din sugestii sau scrie un tiker mai sus.")
             else:
                 added, errs = [], []
                 for tk in typed_list:
@@ -114,10 +147,11 @@ if st.session_state.w_add:
                         if errs: msg += f" | ⚠️ Ignorate: {'; '.join(errs)}"
                         st.session_state.w_msg = ("ok", msg)
                     else:
-                        st.session_state.w_msg = ("err", f"❌ Eroare la salvarea pe GitHub pentru: {tks_str} (verifică GITHUB_TOKEN / GITHUB_REPO în Secrets)")
+                        st.session_state.w_msg = ("err", f"❌ Eroare la salvarea pe GitHub pentru: {tks_str}")
                     st.session_state.w_add = False; st.cache_data.clear(); st.rerun()
                 else:
                     st.error(f"❌ Nu s-a putut adăuga nimic — Motiv: {'; '.join(errs)}.")
+
 if st.session_state.w_del:
     with st.container(border=True):
         tks_del = df["Ticker"].astype(str).tolist() if not df.empty else []
