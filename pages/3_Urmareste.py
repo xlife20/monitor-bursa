@@ -2,7 +2,6 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import yfinance as yf
-import requests
 from pathlib import Path
 from streamlit_searchbox import st_searchbox
 from utils import save_csv_permanent, get_meta, fetch_data, fetch_annual_dividends, fetch_fundamentals, c_pnl, c_rsi, f_price, f_rsi, f_sma, f_pct, clean_table, compact_col_cfg
@@ -19,15 +18,13 @@ def search_yahoo_tickers(searchterm: str):
     if not searchterm or len(searchterm.strip()) < 1:
         return []
     try:
-        url = f"https://yahoo.com{searchterm}&quotesCount=8&newsCount=0"
-        headers = {"User-Agent": "Mozilla/5.0"}
-        res = requests.get(url, headers=headers, timeout=4).json()
+        search = yf.Search(searchterm.strip(), max_results=8)
         rezultate = []
-        for q in res.get("quotes", []):
+        for q in search.quotes:
             sym = q.get("symbol", "")
-            name = q.get("shortname") or q.get("longname") or ""
+            name = q.get("shortname") or q.get("longname") or sym
             exch = q.get("exchDisp") or q.get("exchange") or ""
-            if sym and name:
+            if sym:
                 rezultate.append((f"{sym} — {name} ({exch})", sym))
         return rezultate
     except Exception:
@@ -96,7 +93,7 @@ if h3.button("🗑️ Șterge tiker", use_container_width=True): st.session_stat
 
 if st.session_state.w_add:
     with st.container(border=True):
-        st.caption("🔍 Caută după nume sau simbol (ex: Apple, Coca-Cola, VWCE.DE) și alege din listă:")
+        st.caption("🔍 Caută după nume sau simbol (ex: Nokia, Apple, VWCE.DE) și alege din listă:")
         selected_tk = st_searchbox(
             search_yahoo_tickers,
             placeholder="Începe să scrii numele companiei sau tikerul...",
