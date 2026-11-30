@@ -184,41 +184,22 @@ def compact_col_cfg(cols):
         white-space: pre-line !important;
         text-align: center !important;
         line-height: 1.15 !important;
-        font-size: 12px !important;
+        font-size: 13px !important;
     }
 
-    /* 📱 TELEFON (sub 768px) — Detectare automată */
-    @media (max-width: 768px) {
+    /* 📱 TELEFON & TABLETĂ (detectare automată după ecran tactil SAU lățime mică) */
+    @media (max-width: 1024px), (pointer: coarse) {
         .block-container {
             padding-left: 0.35rem !important;
             padding-right: 0.35rem !important;
-            padding-top: 0.8rem !important;
-            padding-bottom: 1rem !important;
+            padding-top: 0.6rem !important;
+            padding-bottom: 0.5rem !important;
         }
         [data-testid="stDataFrame"] {
-            font-size: 15px !important;
-        }
-        [data-testid="stDataFrame"] td, [data-testid="stDataFrame"] th {
-            padding-top: 8px !important;
-            padding-bottom: 8px !important;
+            font-size: 16px !important;
         }
         div[data-testid="stMetricValue"] {
-            font-size: 22px !important;
-        }
-        div[data-testid="stButton"] button {
-            padding: 0.4rem 0.6rem !important;
-        }
-    }
-
-    /* 📟 TABLETĂ (769px - 1024px) — Detectare automată */
-    @media (min-width: 769px) and (max-width: 1024px) {
-        .block-container {
-            padding-left: 1rem !important;
-            padding-right: 1rem !important;
-            padding-top: 1.2rem !important;
-        }
-        [data-testid="stDataFrame"] {
-            font-size: 14px !important;
+            font-size: 24px !important;
         }
     }
     </style>
