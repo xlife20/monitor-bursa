@@ -185,14 +185,29 @@ df["PE_Ratio"] = df["Ticker"].map(pe_map).fillna("")
 df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce").fillna(df["Ticker"].map(lo_fb))
 df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce").fillna(df["Ticker"].map(hi_fb))
 
-v = df.sort_values(by="Ticker", ascending=True)
+v = df.sort_values(by="Ticker", ascending=True).reset_index(drop=True)
 fyoc = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f"{float(x):.2f}%"
 f_avg = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f_price(x)
+
+def zebra_rows(row):
+    bg = "#1c212e" if row.name % 2 == 1 else "#131722"
+    return [f"background-color: {bg}"] * len(row)
 
 if not v.empty:
     cols = ["Ticker", "Company", "Currency", "Sector", "vs_Target", t_col, "Current Price", "Low_52W", "High_52W", "PE_Ratio", "Div_Sh", "Div_Y", "RSI", "SMA_Pct", "Day_Pct"]
     disp = v.reindex(columns=cols).copy()
     disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\n/ Acț.", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi %"]
     fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\n/ Acț.": f_avg, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi %": f_pct}
-    styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
-    st.dataframe(styler, use_container_width=True, hide_index=True, height=620, column_config=compact_col_cfg(disp.columns))
+    
+    styler = (
+        clean_table(disp, fmt)
+        .style
+        .apply(zebra_rows, axis=1)
+        .map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"])
+        .map(c_rsi, subset=["RSI\n(14)"])
+    )
+    
+    col_cfg = compact_col_cfg(disp.columns)
+    col_cfg["Tiker"] = st.column_config.TextColumn("Tiker", pinned=True)
+    
+    st.dataframe(styler, use_container_width=True, hide_index=True, height=465, column_config=col_cfg)
