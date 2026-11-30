@@ -57,7 +57,7 @@ m4.metric("Randament XTB", f"{x_pnl:+,.2f} {sym}", f"{x_ret:+.2f}%")
 m5.metric("Randament Kraken", f"{k_pnl:+,.2f} {sym}", f"{k_ret:+.2f}%")
 
 st.divider()
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3, c4, c5 = st.columns(5)
 
 with c1:
     with st.container(border=True):
@@ -90,3 +90,11 @@ with c4:
         st.caption("Analiză tehnică și alerte de preț")
         if st.button("Deschide Urmărește ➡️", use_container_width=True, type="primary"):
             st.switch_page("pages/3_Urmareste.py")
+
+with c5:
+    with st.container(border=True):
+        st.subheader("💡 Idei & Screener")
+        st.metric("Screener Automat", "3 Strategii Live", "RSI, Dividende & P/E")
+        st.caption("Filtrare automată piață SUA & EU")
+        if st.button("Deschide Idei ➡️", use_container_width=True, type="primary"):
+            st.switch_page("pages/6_Idei.py")
