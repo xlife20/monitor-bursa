@@ -10,21 +10,21 @@ if st.button("⬅️ Meniu Principal"):
     st.switch_page("app.py")
 
 st.markdown("<h1 style='text-align:center;margin-top:6px;'>💡 Idei & Screener Automat</h1>", unsafe_allow_html=True)
-st.caption("Filtrare automată pe criterii tehnice și fundamentale (strict informativă).")
+st.caption("Filtrare automată pe criterii tehnice și fundamentale — Dividend Kings & Aristocrats (strict informativă).")
 
 if st.sidebar.button("🔄 Actualizează datele live"):
     st.cache_data.clear()
     st.rerun()
 
+# Listă Dividend Kings (50+ ani) & Dividend Aristocrats / Mari Plătitori (SUA + Europa)
 UNIVERS_ACTIUNI = [
-    "AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "JPM", "V", "JNJ", "PG",
-    "KO", "PEP", "MCD", "WMT", "XOM", "CVX", "PFE", "MRK", "ABBV", "VZ",
-    "T", "O", "MAIN", "SCHD", "SAP.DE", "SIE.DE", "ALV.DE", "DTE.DE", "SAN.MC", "IBE.MC",
-    "ULVR.L", "SHEL.L", "AZN.L", "HSBA.L", "RIO.L"
+    "MO", "UVV", "NWFL", "NFG", "TGT", "KMB", "FRT", "KO", "PG", "JNJ",
+    "TROW", "CVX", "VZ", "XOM", "ABBV", "PEP", "MCD", "O", "MAIN", "SCHD",
+    "BATS.L", "ULVR.L", "SHEL.L", "RIO.L", "ALV.DE", "DTE.DE", "SAN.MC", "IBE.MC"
 ]
 
 f1, f2, f3 = st.columns(3)
-rsi_prag = f1.slider("Prag maxim RSI (Supravândute)", 20, 50, 38)
+rsi_prag = f1.slider("Prag maxim RSI (și Preț < SMA 200)", 20, 55, 40)
 div_prag = f2.slider("Prag minim Dividend AN %", 1.0, 8.0, 4.0, step=0.5)
 pe_prag = f3.slider("Prag maxim P/E Ratio", 5, 25, 15)
 with st.spinner("Se analizează piața live..."):
@@ -92,8 +92,8 @@ def afiseaza_tabel_screener(sub_df):
     st.dataframe(styler, use_container_width=True, hide_index=True, column_config=compact_col_cfg(disp.columns))
 
 if not df_all.empty:
-    st.subheader(f"📉 1. Acțiuni Supravândute Tehnic (RSI ≤ {rsi_prag})")
-    df_rsi = df_all[df_all["RSI\n(14)"] <= rsi_prag].sort_values(by="RSI\n(14)", ascending=True)
+    st.subheader(f"📉 1. Supravândute Tehnic (RSI ≤ {rsi_prag} & Preț sub SMA 200)")
+    df_rsi = df_all[(df_all["RSI\n(14)"] <= rsi_prag) & (df_all["vs SMA\n200 %"] < 0)].sort_values(by="RSI\n(14)", ascending=True)
     afiseaza_tabel_screener(df_rsi)
 
     st.divider()
