@@ -138,24 +138,26 @@ def fetch_data(tickers, currencies):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def _get_pe_single(t):
+    if "-EUR" in t or "-USD" in t:
+        return ""
     try:
-        info = yf.Ticker(t).info or {}
+        tk = yf.Ticker(t)
+        info = tk.info or {}
         pe = info.get("trailingPE") or info.get("forwardPE")
         if isinstance(pe, (int, float)) and pe > 0:
             return f"{float(pe):.2f}"
+        q_inc = tk.quarterly_income_stmt
+        if q_inc is not None and not q_inc.empty:
+            for row_name in ("Diluted EPS", "Basic EPS"):
+                if row_name in q_inc.index:
+                    eps_vals = pd.to_numeric(q_inc.loc[row_name], errors="coerce").dropna()
+                    if len(eps_vals) >= 4:
+                        eps_ttm = float(eps_vals.iloc[:4].sum())
+                        p_cur = tk.fast_info.get("lastPrice") or info.get("currentPrice")
+                        if eps_ttm > 0 and p_cur and float(p_cur) > 0:
+                            return f"{(float(p_cur) / eps_ttm):.2f}"
     except Exception:
         pass
-    if "." not in t and "-" not in t:
-        try:
-            proto = "".join([chr(104), chr(116), chr(116), chr(112), chr(115), chr(58), chr(47), chr(47)])
-            fv_url = f"{proto}finviz{chr(46)}com/quote.ashx?t={t}"
-            req = urllib.request.Request(fv_url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=6) as r:
-                html = r.read().decode("utf-8", errors="ignore")
-                m = re.search(r'>P/E</td><td[^>]*><b>([0-9.]+)</b>', html)
-                if m: return f"{float(m.group(1)):.2f}"
-        except Exception:
-            pass
     return ""
 
 def fetch_fundamentals(tickers):
