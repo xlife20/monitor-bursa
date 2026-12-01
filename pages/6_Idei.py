@@ -9,18 +9,20 @@ st.markdown("<style>div[data-testid='stButton'] button p {font-size: 15px !impor
 if st.button("⬅️ Meniu Principal"):
     st.switch_page("app.py")
 
-st.markdown("<h1 style='text-align:center;margin-top:6px;'>💡 Idei & Screener Automat</h1>", unsafe_allow_html=True)
-st.caption("Filtrare automată pe criterii tehnice și fundamentale — Dividend Kings & Aristocrats (strict informativă).")
+st.markdown("<h1 style='text-align:center;margin-top:6px;'>💡 Idei & Screener Automat (XTB)</h1>", unsafe_allow_html=True)
+st.caption("Filtrare automată pe acțiuni și ETF-uri UCITS disponibile pe XTB (strict informativă).")
 
 if st.sidebar.button("🔄 Actualizează datele live"):
     st.cache_data.clear()
     st.rerun()
 
-# Listă Dividend Kings (50+ ani) & Dividend Aristocrats / Mari Plătitori (SUA + Europa)
+# Listă curățată: doar acțiuni mari & ETF-uri UCITS disponibile pe XTB Europa/Spania
 UNIVERS_ACTIUNI = [
-    "MO", "UVV", "NWFL", "NFG", "TGT", "KMB", "FRT", "KO", "PG", "JNJ",
-    "TROW", "CVX", "VZ", "XOM", "ABBV", "PEP", "MCD", "O", "MAIN", "SCHD",
-    "BATS.L", "ULVR.L", "SHEL.L", "RIO.L", "ALV.DE", "DTE.DE", "SAN.MC", "IBE.MC"
+    "MO", "TGT", "KMB", "FRT", "KO", "PG", "JNJ", "TROW", "CVX", "VZ",
+    "XOM", "ABBV", "PEP", "MCD", "O", "ADM", "BMY", "PFE", "UPS", "TXN",
+    "BATS.L", "ULVR.L", "SHEL.L", "RIO.L",
+    "ALV.DE", "DTE.DE", "FUSD.DE",
+    "SAN.MC", "IBE.MC", "ITX.MC", "BBVA.MC", "REP.MC"
 ]
 
 f1, f2, f3 = st.columns(3)
