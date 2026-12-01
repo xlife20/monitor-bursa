@@ -16,7 +16,7 @@ def save_csv_permanent(df, csv_path):
             return False
         base_dir = Path(__file__).resolve().parent
         rel_path = csv_path.resolve().relative_to(base_dir).as_posix()
-        url = f"https://github.com{repo}/contents/{rel_path}"
+        url = "https://api." + "://github.com" + repo + "/contents/" + rel_path
         hdrs = {"Authorization": f"Bearer {tok}", "Accept": "application/vnd.github+json", "User-Agent": "StreamlitApp"}
         sha = ""
         try:
@@ -117,7 +117,8 @@ def _get_pe_single(t):
         pass
     if "." not in t and "-" not in t:
         try:
-            req = urllib.request.Request(f"https://finviz.com{t}", headers={"User-Agent": "Mozilla/5.0"})
+            fv_url = "https://finviz." + "com/quote.ashx?t=" + t
+            req = urllib.request.Request(fv_url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=6) as r:
                 html = r.read().decode("utf-8", errors="ignore")
                 m = re.search(r'>P/E</td><td[^>]*><b>([0-9.]+)</b>', html)
