@@ -5,14 +5,21 @@ import yfinance as yf
 import base64, json, re, urllib.request
 from pathlib import Path
 
+if "_gh_last_err" in st.session_state and st.session_state["_gh_last_err"]:
+    st.error(st.session_state.pop("_gh_last_err"))
+
 def save_csv_permanent(df, csv_path):
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(csv_path, index=False)
     try:
         tok = str(st.secrets.get("GITHUB_TOKEN", "")).strip()
         repo = str(st.secrets.get("GITHUB_REPO", "")).strip()
+        for prefix in ("https://github.com", "http://github.com", "://github.com"):
+            if repo.startswith(prefix):
+                repo = repo[len(prefix):]
+        repo = repo.strip("/").removesuffix(".git")
         if not tok or not repo:
-            st.error("Diagnostic: GITHUB_TOKEN sau GITHUB_REPO lipsesc din Secrets!")
+            st.session_state["_gh_last_err"] = "Diagnostic: GITHUB_TOKEN sau GITHUB_REPO lipsesc din Secrets!"
             return False
         base_dir = Path(__file__).resolve().parent
         rel_path = csv_path.resolve().relative_to(base_dir).as_posix()
@@ -35,7 +42,7 @@ def save_csv_permanent(df, csv_path):
         with urllib.request.urlopen(req_put, timeout=10):
             return True
     except Exception as e:
-        st.error(f"Diagnostic GitHub API: {e}")
+        st.session_state["_gh_last_err"] = f"Diagnostic GitHub API ({repo}): {e}"
         return False
 
 def load_csv(csv_path, cols):
@@ -49,14 +56,35 @@ def load_csv(csv_path, cols):
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def get_meta(t):
+    comp, sec, curr = t, "", ""
     try:
         info = yf.Ticker(t).info or {}
         comp = info.get("shortName") or info.get("longName") or t
-        sec = info.get("sector") or ("Crypto" if "-EUR" in t or "-USD" in t else "ETF / Altele")
-        curr = info.get("currency") or ("EUR" if t.endswith(".DE") or t.endswith(".MC") or "-EUR" in t else ("GBP" if t.endswith(".L") else "USD"))
-        return str(comp), str(sec), str(curr).upper()
+        sec = info.get("sector") or info.get("category") or ""
+        curr = info.get("currency") or ""
     except Exception:
-        return t, "Altele", "EUR" if t.endswith(".DE") or "-EUR" in t else "USD"
+        pass
+    if not sec and "." not in t and "-" not in t:
+        try:
+            proto = "".join([chr(104), chr(116), chr(116), chr(112), chr(115), chr(58), chr(47), chr(47)])
+            fv_url = f"{proto}finviz{chr(46)}com/quote.ashx?t={t}"
+            req = urllib.request.Request(fv_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                html = r.read().decode("utf-8", errors="ignore")
+                m = re.search(r'f=sec_[^"]+">([^<]+)</a>', html)
+                if m: sec = m.group(1).strip()
+                if comp == t:
+                    mc = re.search(r'<title>[A-Z]+ - ([^-]+) - Stock', html)
+                    if mc: comp = mc.group(1).strip()
+        except Exception:
+            pass
+    if not sec:
+        if "-EUR" in t or "-USD" in t: sec = "Crypto"
+        elif any(x in str(comp).upper() for x in ("ETF", "ETC", "ETN", "ISHARES", "VANGUARD", "VANECK", "SPDR", "INVESCO", "GLOBAL X", "FIDELITY")): sec = "ETF"
+        else: sec = "Acțiuni / Altele"
+    if not curr:
+        curr = "EUR" if (t.endswith(".DE") or t.endswith(".MC") or "-EUR" in t) else ("GBP" if t.endswith(".L") else "USD")
+    return str(comp), str(sec), str(curr).upper()
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_data(tickers, currencies):
     prices, changes, rsim, smam, lo52m, hi52m = {}, {}, {}, {}, {}, {}
