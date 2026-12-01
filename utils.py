@@ -9,9 +9,10 @@ def save_csv_permanent(df, csv_path):
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(csv_path, index=False)
     try:
-        tok = st.secrets.get("GITHUB_TOKEN", "")
-        repo = st.secrets.get("GITHUB_REPO", "")
+        tok = str(st.secrets.get("GITHUB_TOKEN", "")).strip()
+        repo = str(st.secrets.get("GITHUB_REPO", "")).strip()
         if not tok or not repo:
+            st.error("Diagnostic: GITHUB_TOKEN sau GITHUB_REPO lipsesc din Secrets!")
             return False
         base_dir = Path(__file__).resolve().parent
         rel_path = csv_path.resolve().relative_to(base_dir).as_posix()
@@ -31,7 +32,8 @@ def save_csv_permanent(df, csv_path):
         req_put = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=hdrs, method="PUT")
         with urllib.request.urlopen(req_put, timeout=10):
             return True
-    except Exception:
+    except Exception as e:
+        st.error(f"Diagnostic GitHub API: {e}")
         return False
 
 def load_csv(csv_path, cols):
