@@ -33,21 +33,28 @@ def load_stats():
 def save_stats(d): return save_csv_permanent(pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in d.items()]), STATS_CSV)
 
 def parse_xtb_files(files_list, old_df):
-    divs, open_rows, tot_cpnl, tot_ff, has_ff, tot_dep, tot_with = {}, [], 0.0, 0.0, False, 0.0, 0.0
+    divs, open_rows, sold_qty = {}, [], {}
+    tot_cpnl, tot_ff, has_ff, tot_dep, tot_with = 0.0, 0.0, False, 0.0, 0.0
     ov_mkt, ov_unr, has_ov = 0.0, 0.0, False
+
     for up_f in files_list:
         rows = []
         if up_f.name.lower().endswith(".xlsx"):
             xl = pd.ExcelFile(up_f)
             for sh in xl.sheet_names:
-                for _, r in xl.parse(sh, header=None).fillna("").iterrows(): rows.append([str(x).strip() for x in r.tolist()])
+                for _, r in xl.parse(sh, header=None).fillna("").iterrows():
+                    rows.append([str(x).strip() for x in r.tolist()])
         else:
-            for r in csv.reader(io.StringIO(up_f.getvalue().decode("utf-8", errors="ignore"))): rows.append([str(x).strip() for x in r])
+            for r in csv.reader(io.StringIO(up_f.getvalue().decode("utf-8", errors="ignore"))):
+                rows.append([str(x).strip() for x in r])
 
-        mode, file_cpnl, pidx, tidx, vidx, cidx, oidx, aidx, yidx = "", 0.0, 10, 2, 5, 7, 8, 5, 0
+        mode, file_cpnl = "", 0.0
+        pidx, tidx, vidx, cidx, oidx, aidx, yidx = 10, 2, 5, 7, 8, 5, 0
+
         for r in rows:
             if not r or all(x == "" for x in r): continue
             low, c0 = [x.lower() for x in r], gcol(r, 0).lower()
+
             for i, c in enumerate(low):
                 if any(k in c for k in ("free funds", "fondos libres", "saldo libre", "margen libre")):
                     for nxt in r[i + 1:]:
@@ -63,7 +70,9 @@ def parse_xtb_files(files_list, old_df):
             if "instrument" in low and "profit/loss" in low and "close time (utc)" in low:
                 mode = "closed"
                 for i, cn in enumerate(low):
-                    if cn == "profit/loss": pidx = i; break
+                    if cn == "profit/loss": pidx = i
+                    elif cn in ("instrument", "symbol", "ticker"): tidx = i
+                    elif cn == "volume": vidx = i
                 continue
             if "type" in low and "amount" in low and "comment" in low:
                 mode = "cash"
@@ -80,6 +89,7 @@ def parse_xtb_files(files_list, old_df):
                     elif cn == "current price": cidx = i
                     elif cn == "open price": oidx = i
                 continue
+
             if mode == "closed":
                 if c0.startswith("profit/loss") or c0.startswith("total"):
                     v = to_num(gcol(r, pidx))
@@ -88,6 +98,11 @@ def parse_xtb_files(files_list, old_df):
                 if c0 not in ("", "instrument"):
                     v = to_num(gcol(r, pidx))
                     if v is not None: file_cpnl += v
+                    stk = clean_tk(gcol(r, tidx))
+                    svol = to_num(gcol(r, vidx))
+                    if stk and svol is not None and svol > 0:
+                        sold_qty[stk] = sold_qty.get(stk, 0.0) + svol
+
             elif mode == "cash":
                 if c0 == "total":
                     v = to_num(gcol(r, aidx))
@@ -98,6 +113,7 @@ def parse_xtb_files(files_list, old_df):
                 if ot in ("deposit", "depósito", "deposito") and amt > 0: tot_dep += amt
                 elif ot in ("withdrawal", "retirada", "retragere"): tot_with += abs(amt)
                 elif tk and any(k in ot for k in ("dividend", "withholding")): divs[tk] = divs.get(tk, 0.0) + amt
+
             elif mode == "open":
                 if c0 in ("account number", "total", "note"): mode = ""; continue
                 if gcol(r, 0) in ("My Trades", "Investment Plan", "Investment Plans") and gcol(r, 3) != "":
@@ -115,15 +131,37 @@ def parse_xtb_files(files_list, old_df):
         tot_cpnl += file_cpnl
 
     out, oset = [], set()
-    if open_rows:
+    has_open = len(open_rows) > 0
+
+    if has_open:
         for tk, g in pd.DataFrame(open_rows).groupby("Ticker", sort=False):
             oset.add(tk); sh = g["Shares"].sum()
             ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
             ac = float(next(iter(g["Cur"])))
             out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(max(divs.get(tk, 0.0), 0.0), 2)})
-    inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
-    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2), round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None)
+    elif not old_df.empty:
+        for _, r in old_df.iterrows():
+            tk = str(r.get("Ticker", "")).strip()
+            if not tk: continue
+            sh_old = float(pd.to_numeric(r.get("Shares", 0.0), errors="coerce") or 0.0)
+            sh_new = round(sh_old - sold_qty.get(tk, 0.0), 6)
+            if sh_new > 0.00001:
+                oset.add(tk)
+                div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
+                out.append({
+                    "Ticker": tk,
+                    "Company": str(r.get("Company", "")),
+                    "Sector": str(r.get("Sector", "")),
+                    "Shares": sh_new,
+                    "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0),
+                    "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0),
+                    "Currency": str(r.get("Currency", "USD")),
+                    "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)
+                })
 
+    inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
+    c_divs = round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2)
+    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None), has_open
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
@@ -146,9 +184,10 @@ def parse_krk_all(up_f):
             cr, fr = g[~g["norm"].isin({"EUR", "USD", "GBP"}) & g["type"].isin(("trade", "spend", "receive"))], g[g["norm"].isin({"EUR", "USD", "GBP"}) & g["type"].isin(("trade", "spend", "receive"))]
             if not cr.empty and not fr.empty and float(cr["amount"].sum()) > 0:
                 ca = str(next(iter(cr["norm"]))); cost[ca] = cost.get(ca, 0.0) + abs(float(fr["amount"].sum())) + float(fr["fee"].sum())
-    rows = [{"Ticker": f"{a}-EUR", "Company": get_meta(f"{a}-EUR"), "Sector": "Crypto", "Shares": round(sh, 8), "Buy Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Current Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Currency": "EUR", "Dividends EUR": round(rew.get(a, 0.0), 4)} for a, sh in hold.items() if sh > 1e-7]
+    rows = [{"Ticker": f"{a}-EUR", "Company": get_meta(f"{a}-EUR")[0], "Sector": "Crypto", "Shares": round(sh, 8), "Buy Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Current Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Currency": "EUR", "Dividends EUR": round(rew.get(a, 0.0), 4)} for a, sh in hold.items() if sh > 1e-7]
     er = kdf[kdf["norm"] == "EUR"]
     return pd.DataFrame(rows), (round(float((er["amount"] - er["fee"]).sum()), 2) if not er.empty else None), round(kdep, 2), round(kwth, 2)
+
 for k_ss in ("imp_x4", "imp_k4"):
     if k_ss not in st.session_state: st.session_state[k_ss] = False
 
@@ -197,7 +236,6 @@ k_val_cont = k_mkt + k_cash
 k_dep = max(stats["krk_dep"] * er, k_inv + k_cash)
 k_with = stats["krk_with"] * er
 k_net_dep = k_dep - k_with
-
 def render_html_tbl(cols_list):
     ths = "".join([f"<th title='{tip}' style='border:1px solid #333;padding:8px 3px;text-align:center;font-weight:bold;background:#1e222d;color:#fff;font-size:14px;line-height:1.25;cursor:help;'>{lbl}</th>" for lbl, _, tip in cols_list])
     tds = "".join([f"<td title='{tip}' style='border:1px solid #333;padding:10px 3px;text-align:center;font-weight:bold;font-size:16px;color:{('#00e676' if str(val).startswith('+') else ('#ff5252' if str(val).startswith('-') else '#e0e0e0'))};'>{val}</td>" for _, val, tip in cols_list])
@@ -209,32 +247,38 @@ if hx2.button("📥 Importă XTB", use_container_width=True): st.session_state.i
 
 if st.session_state.imp_x4:
     with st.container(border=True):
-        f_xtb = st.file_uploader("Încarcă rapoarte XTB (.xlsx sau .csv):", type=["xlsx", "csv"], accept_multiple_files=True, key="s_xtb")
-        if f_xtb and st.button("Procesează și Actualizează Tot XTB", type="primary"):
+        f_xtb = st.file_uploader("Încarcă raport complet XTB sau parțial (vânzări / dividende):", type=["xlsx", "csv"], accept_multiple_files=True, key="s_xtb")
+        if f_xtb and st.button("Procesează și Actualizează XTB", type="primary"):
             old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
-            ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt = parse_xtb_files(f_xtb, old_x)
-            if not ndf.empty: save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
+            ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, has_open = parse_xtb_files(f_xtb, old_x)
+            save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
             if ff is not None: stats["xtb_cash"] = ff
-            if cpnl != 0: stats["xtb_closed_pnl"] = cpnl
-            if cdiv > 0: stats["xtb_closed_divs"] = cdiv
-            if dep > 0: stats["xtb_dep"] = dep
-            if wth > 0: stats["xtb_with"] = wth
-            if inve is not None: stats["xtb_inv_eur"] = inve
-            if bmkt is not None: stats["xtb_base_mkt"] = bmkt
+            if has_open:
+                if cpnl != 0: stats["xtb_closed_pnl"] = cpnl
+                if cdiv > 0: stats["xtb_closed_divs"] = cdiv
+                if dep > 0: stats["xtb_dep"] = dep
+                if wth > 0: stats["xtb_with"] = wth
+                if inve is not None: stats["xtb_inv_eur"] = inve
+                if bmkt is not None: stats["xtb_base_mkt"] = bmkt
+            else:
+                stats["xtb_closed_pnl"] = round(stats.get("xtb_closed_pnl", 0.0) + cpnl, 2)
+                stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
+                stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
+                stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
             save_stats(stats); st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
     ("1. Total<br>Depus", f"{x_dep:,.2f}", "Toate depunerile efectuate în contul XTB"),
     ("2. Total<br>Retras", f"-{x_with:,.2f}", "Bani scoși deja din contul XTB în bancă"),
-    ("3. Capital<br>Net", f"{x_net_dep:,.2f}", "Depuneri minus retrageri (banii tăi rămași activi)"),
-    ("4. Profit<br>Vânzări", f"{x_cpnl:+,.2f}", "Diferența netă dintre prețul de vânzare și cost (poziții închise)"),
-    ("5. Dividende<br>& Dobânzi", f"+{x_tdivs:,.2f}", "Dividende nete încasate + dobânda la fondurile libere"),
-    ("6. Profit<br>Reinvestit", f"+{x_reinv:,.2f}", "Câștig din vânzări și dividende folosit pentru a cumpăra acțiuni noi"),
-    ("7. Valoare<br>Cont XTB", f"{x_val_cont:,.2f}", "Valoare Piață + Fonduri Libere (sincronizat exact cu XTB)"),
-    ("8. Fonduri<br>Libere", f"{x_cash:,.2f}", "Suma nealocată (Cash lichid disponibil în contul XTB)"),
-    ("9. Total<br>Investit", f"{x_inv:,.2f}", "Costul exact în EUR al acțiunilor deținute (Capital Net + Reinvestit)"),
-    ("10. Profit", f"{x_unr:+,.2f}", "Profitul sau pierderea pe pozițiile deschise (Valoare Piață minus Total Investit)"),
-    ("11. Valoare<br>Piață", f"{x_mkt:,.2f}", "Valoarea actuală pe bursă a acțiunilor și ETF-urilor din XTB")
+    ("3. Capital<br>Net", f"{x_net_dep:,.2f}", "Depuneri minus retrageri"),
+    ("4. Profit<br>Vânzări", f"{x_cpnl:+,.2f}", "Profit sau pierdere din poziții închise"),
+    ("5. Dividende<br>& Dobânzi", f"{x_tdivs:+,.2f}", "Dividende încasate net"),
+    ("6. Profit<br>Reinvestit", f"{x_reinv:+,.2f}", "Profit reinvestit în poziții active"),
+    ("7. Profit<br>Nerealizat", f"{x_unr:+,.2f}", "Profitul sau pierderea pozițiilor deschise"),
+    ("8. Fonduri<br>Libere", f"{x_cash:,.2f}", "Numerar disponibil în cont"),
+    ("9. Total<br>Investit", f"{x_inv:,.2f}", "Costul de achiziție al pozițiilor deschise"),
+    ("10. Valoare<br>Portofoliu", f"{x_mkt:,.2f}", "Valoarea de piață a pozițiilor deschise"),
+    ("11. Valoare<br>Cont", f"{x_val_cont:,.2f}", "Valoare portofoliu plus fonduri libere")
 ])
 
 st.divider()
@@ -244,24 +288,23 @@ if hk2.button("📥 Importă Kraken", use_container_width=True): st.session_stat
 
 if st.session_state.imp_k4:
     with st.container(border=True):
-        f_krk = st.file_uploader("Încarcă rapoarte Kraken Libro mayor (.csv):", type="csv", accept_multiple_files=True, key="s_krk")
-        if f_krk and st.button("Procesează și Actualizează Tot Kraken", type="primary"):
-            for fk in f_krk:
-                kdf_n, kc, kd, kw = parse_krk_all(fk)
-                if not kdf_n.empty: save_csv_permanent(kdf_n.reindex(columns=req), KRK_CSV)
-                if kc is not None: stats["krk_cash"] = kc
-                if kd > 0: stats["krk_dep"] = kd
-                if kw > 0: stats["krk_with"] = kw
+        f_krk = st.file_uploader("Încarcă raport Kraken Ledgers (.csv):", type=["csv"], key="s_krk")
+        if f_krk and st.button("Procesează și Actualizează Kraken", type="primary"):
+            kdf, kcash, kdep, kwth = parse_krk_all(f_krk)
+            if not kdf.empty: save_csv_permanent(kdf.reindex(columns=req), KRK_CSV)
+            if kcash is not None: stats["krk_cash"] = kcash
+            if kdep > 0: stats["krk_dep"] = kdep
+            if kwth > 0: stats["krk_with"] = kwth
             save_stats(stats); st.session_state.imp_k4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
-    ("1. Total<br>Depus", f"{k_dep:,.2f}", "Totalul depunerilor în contul Kraken"),
-    ("2. Total<br>Retras", f"-{k_with:,.2f}", "Totalul retragerilor din contul Kraken"),
-    ("3. Capital<br>Net", f"{k_net_dep:,.2f}", "Depuneri minus retrageri (capitalul tău activ în Kraken)"),
-    ("4. Câștig<br>Earn", f"+{k_earn:,.4f}", "Recompense acumulate din Earn / Staking"),
-    ("5. Valoare<br>Cont Kraken", f"{k_val_cont:,.2f}", "Valoare Piață Crypto + Fonduri Libere (Cash)"),
-    ("6. Fonduri<br>Libere", f"{k_cash:,.2f}", "Suma nealocată (Cash EUR disponibil în Kraken)"),
-    ("7. Total<br>Investit", f"{k_inv:,.2f}", "Costul total de achiziție al criptomonedelor deținute"),
-    ("8. Profit", f"{k_unr:+,.2f}", "Profitul sau pierderea actualizată (Valoare Piață minus Total Investit + Earn)"),
-    ("9. Valoare<br>Piață", f"{k_mkt:,.2f}", "Valoarea actuală live a criptomonedelor din portofoliu")
+    ("1. Total<br>Depus", f"{k_dep:,.2f}", "Total depuneri Kraken"),
+    ("2. Total<br>Retras", f"-{k_with:,.2f}", "Total retrageri Kraken"),
+    ("3. Capital<br>Net", f"{k_net_dep:,.2f}", "Depuneri minus retrageri"),
+    ("4. Câștig<br>Staking/Earn", f"{k_earn:+,.2f}", "Recompense Earn / Staking"),
+    ("5. Profit<br>Nerealizat", f"{k_unr:+,.2f}", "Profitul sau pierderea pozițiilor crypto"),
+    ("6. Fonduri<br>Libere", f"{k_cash:,.2f}", "Numerar EUR disponibil în Kraken"),
+    ("7. Total<br>Investit", f"{k_inv:,.2f}", "Costul de achiziție crypto"),
+    ("8. Valoare<br>Portofoliu", f"{k_mkt:,.2f}", "Valoarea de piață crypto"),
+    ("9. Valoare<br>Cont", f"{k_val_cont:,.2f}", "Valoare portofoliu plus cash")
 ])
