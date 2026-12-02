@@ -11,6 +11,7 @@ XTB_CSV = BASE / "portfolio.csv"
 KRK_CSV = BASE / "portfolio_kraken.csv"
 STATS_CSV = BASE / "summary_stats.csv"
 IDS_CSV = BASE / "imported_ids.csv"
+DIVS_CSV = BASE / "dividends_history.csv"
 
 st.markdown("<style>div[data-testid='stButton'] button p {font-size: 15px !important; font-weight: 700 !important;}</style>", unsafe_allow_html=True)
 
@@ -37,7 +38,24 @@ def load_seen_ids():
         return set()
 
 def save_seen_ids(ids_set):
-    return save_csv_permanent(pd.DataFrame({"tx_id": sorted(list(ids_set))}), IDS_CSV)
+    df_ids = pd.DataFrame({"tx_id": sorted(list(ids_set))})
+    df_ids.to_csv(IDS_CSV, index=False)
+    return save_csv_permanent(df_ids, IDS_CSV)
+
+def load_divs_hist():
+    cols = ["Year", "Date", "Ticker", "Company", "Gross", "Tax", "Net"]
+    if not DIVS_CSV.exists(): return pd.DataFrame(columns=cols)
+    try:
+        df = pd.read_csv(DIVS_CSV).fillna("")
+        for c in cols:
+            if c not in df.columns: df[c] = ""
+        return df[cols]
+    except Exception:
+        return pd.DataFrame(columns=cols)
+
+def save_divs_hist(df_d):
+    df_d.to_csv(DIVS_CSV, index=False)
+    return save_csv_permanent(df_d, DIVS_CSV)
 
 def load_stats():
     d = {"xtb_cash": 0.0, "xtb_closed_pnl": 0.0, "xtb_closed_divs": 0.0, "xtb_dep": 0.0, "xtb_with": 0.0, "xtb_inv_eur": 0.0, "xtb_base_mkt": 0.0, "krk_cash": 78.27, "krk_dep": 258.42, "krk_with": 0.0}
@@ -48,11 +66,14 @@ def load_stats():
         except Exception: pass
     return d
 
-def save_stats(d): return save_csv_permanent(pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in d.items()]), STATS_CSV)
+def save_stats(d):
+    df_s = pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in d.items()])
+    df_s.to_csv(STATS_CSV, index=False)
+    return save_csv_permanent(df_s, STATS_CSV)
 
 def parse_xtb_files(files_list, old_df, seen_ids=None):
     if seen_ids is None: seen_ids = set()
-    divs, open_rows, sold_qty = {}, [], {}
+    divs, open_rows, sold_qty, new_div_rows = {}, [], {}, []
     tot_cpnl, tot_ff, has_ff, tot_dep, tot_with = 0.0, 0.0, False, 0.0, 0.0
     ov_mkt, ov_unr, has_ov = 0.0, 0.0, False
     new_count, skip_count = 0, 0
@@ -76,7 +97,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 rows.append([str(x).strip() for x in r])
 
         mode = ""
-        pidx, tidx, vidx, cidx, oidx, aidx, yidx = 10, 1, 4, 7, 8, 5, 0
+        pidx, tidx, vidx, cidx, oidx, aidx, yidx, iidx, dtidx = 10, 1, 4, 7, 8, 5, 0, 1, 4
 
         for r in rows:
             if not r or all(x == "" for x in r): continue
@@ -105,7 +126,9 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 mode = "cash"
                 for i, cn in enumerate(low):
                     if cn == "type": yidx = i
+                    elif cn == "instrument": iidx = i
                     elif cn == "ticker": tidx = i
+                    elif cn == "time": dtidx = i
                     elif cn == "amount": aidx = i
                 continue
             if "product" in low and "open price" in low and "volume" in low:
@@ -156,7 +179,14 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                     new_count += 1
                     if is_dep: tot_dep += amt
                     elif is_wth: tot_with += abs(amt)
-                    elif is_div: divs[tk] = divs.get(tk, 0.0) + amt
+                    elif is_div:
+                        divs[tk] = divs.get(tk, 0.0) + amt
+                        dt_str = gcol(r, dtidx)[:10]
+                        yr_str = dt_str[:4] if len(dt_str) >= 4 else "Altele"
+                        comp_str = gcol(r, iidx) or tk
+                        g_amt = amt if amt > 0 else 0.0
+                        t_amt = abs(amt) if amt < 0 else 0.0
+                        new_div_rows.append({"Year": yr_str, "Date": dt_str, "Ticker": tk, "Company": comp_str, "Gross": round(g_amt, 4), "Tax": round(t_amt, 4), "Net": round(amt, 4)})
 
             elif mode == "open":
                 if c0 in ("account number", "total", "note"): mode = ""; continue
@@ -179,24 +209,6 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
     if has_open:
         for tk, g in pd.DataFrame(open_rows).groupby("Ticker", sort=False):
             oset.add(tk); sh = g["Shares"].sum()
-            ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
-            ac = float(next(iter(g["Cur"])))
-            prev_div = old_divs_map.get(str(tk), 0.0)
-            out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(prev_div + max(divs.get(tk, 0.0), 0.0), 2)})
-    elif not old_df.empty:
-        for _, r in old_df.iterrows():
-            tk = str(r.get("Ticker", "")).strip()
-            if not tk: continue
-            sh_old = float(pd.to_numeric(r.get("Shares", 0.0), errors="coerce") or 0.0)
-            sh_new = round(sh_old - sold_qty.get(tk, 0.0), 6)
-            if sh_new > 0.00001:
-                oset.add(tk)
-                div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
-                out.append({"Ticker": tk, "Company": str(r.get("Company", "")), "Sector": str(r.get("Sector", "")), "Shares": sh_new, "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0), "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0), "Currency": str(r.get("Currency", "USD")), "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)})
-    inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
-    c_divs = round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2)
-    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None), new_count, skip_count
-
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
@@ -290,11 +302,15 @@ if st.session_state.imp_x4:
             try:
                 old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
                 seen = load_seen_ids()
-                ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, n_new, n_skip = parse_xtb_files(f_xtb, old_x, seen)
+                ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, n_new, n_skip, new_divs = parse_xtb_files(f_xtb, old_x, seen)
                 if not ndf.empty:
                     ndf.reindex(columns=req).to_csv(XTB_CSV, index=False)
                     save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
                 save_seen_ids(seen)
+                if new_divs:
+                    old_dh = load_divs_hist()
+                    comb_dh = pd.concat([old_dh, pd.DataFrame(new_divs)], ignore_index=True)
+                    save_divs_hist(comb_dh)
                 if ff is not None: stats["xtb_cash"] = ff
                 if inve is not None: stats["xtb_inv_eur"] = inve
                 if bmkt is not None: stats["xtb_base_mkt"] = bmkt
@@ -302,9 +318,8 @@ if st.session_state.imp_x4:
                 stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
                 stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
                 stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
-                pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in stats.items()]).to_csv(STATS_CSV, index=False)
                 save_stats(stats)
-                st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi | {n_skip} duplicate | Depus: {dep:.2f} | Retras: {wth:.2f} | Profit vânzări: {cpnl:+.2f}"
+                st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
             except Exception as err:
                 st.error(f"Eroare la procesare XTB: {type(err).__name__}: {err}")
@@ -313,9 +328,9 @@ if st.session_state.imp_x4:
             confirm_rst = st.checkbox("Confirm că vreau să resetez DOAR totalurile XTB la 0.00 (Kraken rămâne neatins)", key="chk_rst_xtb")
             if st.button("🗑️ Confirmă Resetarea XTB la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
                 new_stats = {k: (0.0 if k.startswith("xtb_") else v) for k, v in stats.items()}
-                pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in new_stats.items()]).to_csv(STATS_CSV, index=False)
                 save_stats(new_stats)
                 save_seen_ids(set())
+                save_divs_hist(pd.DataFrame(columns=["Year", "Date", "Ticker", "Company", "Gross", "Tax", "Net"]))
                 if XTB_CSV.exists():
                     df_x_rst = pd.read_csv(XTB_CSV).fillna("")
                     df_x_rst["Dividends EUR"] = 0.0
@@ -365,3 +380,35 @@ render_html_tbl([
     ("8. Valoare<br>Portofoliu", f"{k_mkt:,.2f}", "Valoarea de piață crypto"),
     ("9. Valoare<br>Cont", f"{k_val_cont:,.2f}", "Valoare portofoliu plus cash")
 ])
+
+st.divider()
+st.subheader("💰 Dividende Încasate pe Ani și Companii (XTB)")
+dh_df = load_divs_hist()
+if dh_df.empty:
+    st.info("Nu există încă dividende salvate în istoric. Apasă pe **📥 Importă XTB** și încarcă raportul XTB pentru a popula tabelul.")
+else:
+    dh_df["Year"] = dh_df["Year"].astype(str).str.strip()
+    for col_n in ("Gross", "Tax", "Net"):
+        dh_df[col_n] = pd.to_numeric(dh_df[col_n], errors="coerce").fillna(0.0)
+    years_avail = sorted([y for y in dh_df["Year"].unique() if y and y != "nan"], reverse=True)
+    c_yr1, c_yr2 = st.columns((2, 6))
+    sel_yr = c_yr1.selectbox("Selectează Anul:", ["Toți anii"] + years_avail, key="sel_div_year")
+    sub_dh = dh_df if sel_yr == "Toți anii" else dh_df[dh_df["Year"] == sel_yr]
+
+    tot_gross = float(sub_dh["Gross"].sum()) * er
+    tot_tax = float(sub_dh["Tax"].sum()) * er
+    tot_net = float(sub_dh["Net"].sum()) * er
+    c_yr2.markdown(f"<div style='padding-top:28px;font-size:17px;'><b>Total {sel_yr}:</b> &nbsp; Brut: <span style='color:#e0e0e0;'>{tot_gross:,.2f} {tc}</span> &nbsp;|&nbsp; Impozit reținut: <span style='color:#ff5252;'>-{tot_tax:,.2f} {tc}</span> &nbsp;|&nbsp; Net încasat: <span style='color:#00e676;font-weight:bold;'>+{tot_net:,.2f} {tc}</span></div>", unsafe_allow_html=True)
+
+    grp = sub_dh.groupby(["Ticker", "Company"], as_index=False).agg(
+        Plati=("Gross", lambda s: int((s > 0).sum())),
+        Brut=("Gross", "sum"),
+        Impozit=("Tax", "sum"),
+        Net=("Net", "sum")
+    )
+    grp["Brut"] = (grp["Brut"] * er).round(2)
+    grp["Impozit"] = (grp["Impozit"] * er).round(2)
+    grp["Net"] = (grp["Net"] * er).round(2)
+    grp = grp.sort_values(by="Net", ascending=False).reset_index(drop=True)
+    grp.columns = ["Tiker", "Companie", "Nr. Plăți", f"Brut ({tc})", f"Impozit ({tc})", f"Net Încasat ({tc})"]
+    st.dataframe(grp, use_container_width=True, hide_index=True)
