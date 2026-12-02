@@ -209,6 +209,25 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
     if has_open:
         for tk, g in pd.DataFrame(open_rows).groupby("Ticker", sort=False):
             oset.add(tk); sh = g["Shares"].sum()
+                        ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
+            ac = float(next(iter(g["Cur"])))
+            prev_div = old_divs_map.get(str(tk), 0.0)
+            out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(prev_div + max(divs.get(tk, 0.0), 0.0), 2)})
+    elif not old_df.empty:
+        for _, r in old_df.iterrows():
+            tk = str(r.get("Ticker", "")).strip()
+            if not tk: continue
+            sh_old = float(pd.to_numeric(r.get("Shares", 0.0), errors="coerce") or 0.0)
+            sh_new = round(sh_old - sold_qty.get(tk, 0.0), 6)
+            if sh_new > 0.00001:
+                oset.add(tk)
+                div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
+                out.append({"Ticker": tk, "Company": str(r.get("Company", "")), "Sector": str(r.get("Sector", "")), "Shares": sh_new, "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0), "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0), "Currency": str(r.get("Currency", "USD")), "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)})
+
+    inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
+    c_divs = round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2)
+    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None), new_count, skip_count, new_div_rows
+
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
