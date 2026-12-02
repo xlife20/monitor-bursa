@@ -98,8 +98,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 mode = "closed"
                 for i, cn in enumerate(low):
                     if cn == "profit/loss": pidx = i
-                    elif cn in ("ticker", "instrument", "symbol"):
-                        if cn == "ticker": tidx = i
+                    elif cn == "ticker": tidx = i
                     elif cn == "volume": vidx = i
                 continue
             if "type" in low and "amount" in low and "comment" in low:
@@ -193,6 +192,8 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
             if sh_new > 0.00001:
                 oset.add(tk)
                 div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
+                out.append({"Ticker": tk, "Company": str(r.get("Company", "")), "Sector": str(r.get("Sector", "")), "Shares": sh_new, "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0), "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0), "Currency": str(r.get("Currency", "USD")), "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)})
+
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
