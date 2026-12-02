@@ -193,6 +193,9 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 oset.add(tk)
                 div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
                 out.append({"Ticker": tk, "Company": str(r.get("Company", "")), "Sector": str(r.get("Sector", "")), "Shares": sh_new, "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0), "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0), "Currency": str(r.get("Currency", "USD")), "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)})
+    inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
+    c_divs = round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2)
+    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None), new_count, skip_count
 
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
