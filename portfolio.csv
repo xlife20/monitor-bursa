@@ -1,42 +1,42 @@
 Ticker,Company,Sector,Shares,Buy Price,Current Price,Currency,Dividends EUR
-LYB,LyondellBasell,Materials,5.5,51.3891,56.27,USD,0.0
-ARE,Alexandria Real Estate,Real Estate,7.0,58.885,39.5,USD,3.8
-GLAD,Gladstone Capital,Financials,12.0,18.1103,18.1,USD,1.17
-NVO,Novo Nordisk,Healthcare,5.0,43.413,41.01,USD,0.0
-INTC,Intel,Technology,3.0,19.81,61.01,USD,0.0
-RHM.DE,Rheinmetall,Industrials,0.2,923.8434,770.1,EUR,0.0
-CMCSA,Comcast,Communication Services,6.0,24.7683,25.43,USD,1.5
-KHC,Kraft Heinz,Consumer Staples,5.0,23.652,25.42,USD,1.49
-BATS.L,British American Tobacco,Consumer Staples,2.0,30.5,46.65,GBP,2.92
-VETH.DE,VanEck Ethereum ETN,Crypto / ETN,9.0,10.6444,9.18,EUR,0.0
-ZTS,Zoetis,Healthcare,1.0,85.07,78.68,USD,0.82
-VICI,VICI Properties,Real Estate,3.0,29.07,24.41,USD,1.05
-MCD,McDonald's,Consumer Discretionary,0.25,278.0,277.79,USD,0.34
-UGI,UGI Corporation,Utilities,2.0,31.885,34.13,USD,0.56
-SPYD.DE,SPDR S&P US Dividend Aristocrats,ETF,0.75,68.0133,83.29,EUR,0.28
+LYB,LyondellBasell,Materials,5.5,51.3891,55.62,USD,22.14
+ARE,Alexandria Real Estate,Real Estate,7.0,58.885,39.47,USD,15.9
+GLAD,Gladstone Capital,Financials,12.0,18.1103,18.09,USD,1.92
+NVO,Novo Nordisk,Healthcare,5.0,43.413,41.11,USD,6.17
+INTC,Intel,Technology,3.0,19.81,61.56,USD,0.0
+RHM.DE,Rheinmetall,Industrials,0.2,923.8434,771.7,EUR,0.35
+CMCSA,Comcast,Communication Services,6.0,24.7683,25.22,USD,4.17
+KHC,Kraft Heinz,Consumer Staples,5.0,23.652,25.42,USD,4.58
+BATS.L,British American Tobacco,Consumer Staples,2.0,30.5,46.65,GBP,11.29
+VETH.DE,VanEck Ethereum ETN,Crypto / ETN,9.0,10.6444,9.261,EUR,0.0
+ZTS,Zoetis,Healthcare,1.0,85.07,78.75,USD,1.2
+VICI,VICI Properties,Real Estate,3.0,29.07,24.38,USD,3.98
+MCD,McDonald's,Consumer Discretionary,0.25,278.0,278.26,USD,0.68
+UGI,UGI Corporation,Utilities,2.0,31.885,34.22,USD,3.32
+SPYD.DE,SPDR S&P US Dividend Aristocrats,ETF,0.75,68.0133,83.4,EUR,1.86
 ISLN.L,iShares Physical Silver ETC,Commodities,1.869,50.0233,41.98,USD,0.0
-VBTC.DE,VanEck Bitcoin ETN,Crypto / ETN,2.0,30.584,28.602,EUR,0.0
-O,Realty Income,Real Estate,1.0,57.195,59.31,USD,0.79
-PFE,Pfizer,Healthcare,2.0,23.625,28.55,USD,0.0
-ABF.L,Associated British Foods,Consumer Staples,2.0,18.8325,19.6,GBP,0.0
-NKE,Nike,Consumer Discretionary,1.4001,48.6518,35.57,USD,0.43
-VZ,Verizon,Communication Services,1.0,40.45,47.59,USD,1.08
-TGT,Target,Consumer Discretionary,0.25,87.12,174.62,USD,0.44
-VT0P.DE,VanEck Crypto Leaders ETN,Crypto / ETN,7.0,6.2882,5.6475,EUR,0.0
-PEP,PepsiCo,Consumer Staples,0.3,134.83,142.92,USD,0.33
-CCCC,C4 Therapeutics,Healthcare,11.0,2.2145,3.57,USD,0.0
+VBTC.DE,VanEck Bitcoin ETN,Crypto / ETN,2.0,30.584,28.794,EUR,0.0
+O,Realty Income,Real Estate,1.0,57.195,59.14,USD,3.58
+PFE,Pfizer,Healthcare,2.0,23.625,28.56,USD,3.17
+ABF.L,Associated British Foods,Consumer Staples,2.0,18.8325,19.6,GBP,1.92
+NKE,Nike,Consumer Discretionary,1.4001,48.6518,35.5,USD,1.39
+VZ,Verizon,Communication Services,1.0,40.45,47.66,USD,2.6
+TGT,Target,Consumer Discretionary,0.25,87.12,175.81,USD,1.22
+VT0P.DE,VanEck Crypto Leaders ETN,Crypto / ETN,7.0,6.2882,5.6985,EUR,0.0
+PEP,PepsiCo,Consumer Staples,0.3,134.83,141.86,USD,1.85
+CCCC,C4 Therapeutics,Healthcare,11.0,2.2145,3.56,USD,0.0
 EGLN.L,iShares Physical Gold ETC,Commodities,0.5,63.19,65.12,USD,0.0
-BMY,Bristol-Myers Squibb,Healthcare,0.5,43.76,62.86,USD,0.48
-OXY,Occidental Petroleum,Energy,0.5,40.03,56.37,USD,0.1
-F,Ford Motor,Consumer Discretionary,2.0,9.15,11.74,USD,0.46
-SAB.MC,Banco Sabadell,Financials,4.0,2.97,3.611,EUR,0.0
-SOFI,SoFi Technologies,Financials,1.0,18.67,13.8,USD,0.0
-MPW,Medical Properties Trust,Real Estate,3.0,4.74,2.0,USD,0.2
+BMY,Bristol-Myers Squibb,Healthcare,0.5,43.76,63.09,USD,1.35
+OXY,Occidental Petroleum,Energy,0.5,40.03,56.06,USD,0.5
+F,Ford Motor,Consumer Discretionary,2.0,9.15,11.62,USD,2.05
+SAB.MC,Banco Sabadell,Financials,4.0,2.97,3.626,EUR,1.62
+SOFI,SoFi Technologies,Financials,1.0,18.67,13.81,USD,0.0
+MPW,Medical Properties Trust,Real Estate,3.0,4.74,1.98,USD,1.1
 TISG.MI,The Italian Sea Group,Industrials,6.0,1.75,0.602,EUR,0.0
 ICU,SeaStar Medical,Healthcare,2.0,5.677,0.85,USD,0.0
-YYAI,AiRWA,Technology,0.0375,1198.8213,0.6092,USD,0.0
-SXR8.DE,iShares Core S&P 500 ETF,ETF,0.0395,601.5084,738.3,EUR,0.0
-SXRV.DE,iShares NASDAQ 100 ETF,ETF,0.0187,1138.3936,1453.0,EUR,0.0
+YYAI,AiRWA,Technology,0.0375,1198.8213,0.6211,USD,0.0
+SXR8.DE,iShares Core S&P 500 ETF,ETF,0.0395,601.5084,739.28,EUR,0.0
+SXRV.DE,iShares NASDAQ 100 ETF,ETF,0.0187,1138.3936,1456.6,EUR,0.0
 SGLD.L,Invesco Physical Gold ETC,Commodities,0.0731,366.9931,350.4,USD,0.0
 COPX.L,Global X Copper Miners ETF,ETF,0.3536,55.477,49.69,USD,0.0
-URNU.DE,Global X Uranium ETF,ETF,0.9023,19.1915,16.452,EUR,0.0
+URNU.DE,Global X Uranium ETF,ETF,0.9023,19.1915,16.412,EUR,0.0
