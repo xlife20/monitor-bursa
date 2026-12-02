@@ -40,7 +40,7 @@ def save_seen_ids(ids_set):
     return save_csv_permanent(pd.DataFrame({"tx_id": sorted(list(ids_set))}), IDS_CSV)
 
 def load_stats():
-    d = {"xtb_cash": 0.0, "xtb_closed_pnl": 0.0, "xtb_closed_divs": 0.0, "xtb_dep": 0.0, "xtb_with": 0.0, "xtb_inv_eur": 0.0, "xtb_base_mkt": 0.0, "krk_cash": 0.0, "krk_dep": 0.0, "krk_with": 0.0}
+    d = {"xtb_cash": 0.0, "xtb_closed_pnl": 0.0, "xtb_closed_divs": 0.0, "xtb_dep": 0.0, "xtb_with": 0.0, "xtb_inv_eur": 0.0, "xtb_base_mkt": 0.0, "krk_cash": 78.27, "krk_dep": 258.42, "krk_with": 0.0}
     if STATS_CSV.exists():
         try:
             for _, r in pd.read_csv(STATS_CSV).iterrows():
@@ -297,12 +297,18 @@ if st.session_state.imp_x4:
             st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
             st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
-        with st.expander("⚠️ Opțiuni avansate: Resetare istoric la 0", expanded=False):
-            confirm_rst = st.checkbox("Confirm că vreau să resetez toate totalurile la 0.00 (pentru a reîncărca tot istoricul de la zero)", key="chk_rst_xtb")
-            if st.button("🗑️ Confirmă Resetarea la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
-                save_stats({k: 0.0 for k in stats})
+        with st.expander("⚠️ Opțiuni avansate: Resetare istoric XTB la 0", expanded=False):
+            confirm_rst = st.checkbox("Confirm că vreau să resetez DOAR totalurile XTB la 0.00 (Kraken rămâne neatins)", key="chk_rst_xtb")
+            if st.button("🗑️ Confirmă Resetarea XTB la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
+                new_stats = {k: (0.0 if k.startswith("xtb_") else v) for k, v in stats.items()}
+                save_stats(new_stats)
                 save_seen_ids(set())
-                st.session_state.imp_msg = "🗑️ Istoricul a fost resetat la 0.00. Acum poți încărca raportul complet!"
+                if XTB_CSV.exists():
+                    df_x_rst = pd.read_csv(XTB_CSV).fillna("")
+                    if "Dividends EUR" in df_x_rst.columns:
+                        df_x_rst["Dividends EUR"] = 0.0
+                        save_csv_permanent(df_x_rst, XTB_CSV)
+                st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
