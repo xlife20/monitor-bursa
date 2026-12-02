@@ -291,7 +291,9 @@ if st.session_state.imp_x4:
                 old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
                 seen = load_seen_ids()
                 ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, n_new, n_skip = parse_xtb_files(f_xtb, old_x, seen)
-                save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
+                if not ndf.empty:
+                    ndf.reindex(columns=req).to_csv(XTB_CSV, index=False)
+                    save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
                 save_seen_ids(seen)
                 if ff is not None: stats["xtb_cash"] = ff
                 if inve is not None: stats["xtb_inv_eur"] = inve
@@ -300,8 +302,9 @@ if st.session_state.imp_x4:
                 stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
                 stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
                 stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
+                pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in stats.items()]).to_csv(STATS_CSV, index=False)
                 save_stats(stats)
-                st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
+                st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi | {n_skip} duplicate | Depus: {dep:.2f} | Retras: {wth:.2f} | Profit vânzări: {cpnl:+.2f}"
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
             except Exception as err:
                 st.error(f"Eroare la procesare XTB: {type(err).__name__}: {err}")
@@ -310,6 +313,7 @@ if st.session_state.imp_x4:
             confirm_rst = st.checkbox("Confirm că vreau să resetez DOAR totalurile XTB la 0.00 (Kraken rămâne neatins)", key="chk_rst_xtb")
             if st.button("🗑️ Confirmă Resetarea XTB la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
                 new_stats = {k: (0.0 if k.startswith("xtb_") else v) for k, v in stats.items()}
+                pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in new_stats.items()]).to_csv(STATS_CSV, index=False)
                 save_stats(new_stats)
                 save_seen_ids(set())
                 if XTB_CSV.exists():
