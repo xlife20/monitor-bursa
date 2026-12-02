@@ -50,7 +50,8 @@ def load_stats():
 
 def save_stats(d): return save_csv_permanent(pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in d.items()]), STATS_CSV)
 
-def parse_xtb_files(files_list, old_df, seen_ids):
+def parse_xtb_files(files_list, old_df, seen_ids=None):
+    if seen_ids is None: seen_ids = set()
     divs, open_rows, sold_qty = {}, [], {}
     tot_cpnl, tot_ff, has_ff, tot_dep, tot_with = 0.0, 0.0, False, 0.0, 0.0
     ov_mkt, ov_unr, has_ov = 0.0, 0.0, False
@@ -189,8 +190,6 @@ def parse_xtb_files(files_list, old_df, seen_ids):
             if sh_new > 0.00001:
                 oset.add(tk)
                 div_old = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
-                out.append({"Ticker": tk, "Company": str(r.get("Company", "")), "Sector": str(r.get("Sector", "")), "Shares": sh_new, "Buy Price": float(pd.to_numeric(r.get("Buy Price", 0.0), errors="coerce") or 0.0), "Current Price": float(pd.to_numeric(r.get("Current Price", 0.0), errors="coerce") or 0.0), "Currency": str(r.get("Currency", "USD")), "Dividends EUR": round(div_old + max(divs.get(tk, 0.0), 0.0), 2)})
-
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
@@ -305,10 +304,10 @@ if st.session_state.imp_x4:
                 save_seen_ids(set())
                 if XTB_CSV.exists():
                     df_x_rst = pd.read_csv(XTB_CSV).fillna("")
-                    if "Dividends EUR" in df_x_rst.columns:
-                        df_x_rst["Dividends EUR"] = 0.0
-                        save_csv_permanent(df_x_rst, XTB_CSV)
-                st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
+                    df_x_rst["Dividends EUR"] = 0.0
+                    df_x_rst.to_csv(XTB_CSV, index=False)
+                    save_csv_permanent(df_x_rst, XTB_CSV)
+                st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat complet la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
