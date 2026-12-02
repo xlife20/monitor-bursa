@@ -76,7 +76,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 rows.append([str(x).strip() for x in r])
 
         mode = ""
-        pidx, tidx, vidx, cidx, oidx, aidx, yidx = 10, 2, 5, 7, 8, 5, 0
+        pidx, tidx, vidx, cidx, oidx, aidx, yidx = 10, 1, 4, 7, 8, 5, 0
 
         for r in rows:
             if not r or all(x == "" for x in r): continue
@@ -98,7 +98,8 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 mode = "closed"
                 for i, cn in enumerate(low):
                     if cn == "profit/loss": pidx = i
-                    elif cn in ("instrument", "symbol", "ticker"): tidx = i
+                    elif cn in ("ticker", "instrument", "symbol"):
+                        if cn == "ticker": tidx = i
                     elif cn == "volume": vidx = i
                 continue
             if "type" in low and "amount" in low and "comment" in low:
@@ -139,7 +140,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
             elif mode == "cash":
                 if c0 == "total":
                     v = to_num(gcol(r, aidx))
-                    if v is not None and v > 1.0: tot_ff += v; has_ff = True
+                    if v is not None and v > 0: tot_ff += v; has_ff = True
                     mode = ""
                     continue
                 ot, amt, tk = gcol(r, yidx).lower(), to_num(gcol(r, aidx)), clean_tk(gcol(r, tidx))
@@ -160,7 +161,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
 
             elif mode == "open":
                 if c0 in ("account number", "total", "note"): mode = ""; continue
-                if gcol(r, 0) in ("My Trades", "Investment Plan", "Investment Plans") and gcol(r, 3) != "":
+                if gcol(r, 0) in ("My Trades", "Investment Plan", "Investment Plans") and gcol(r, 4).upper() == "BUY":
                     rtk = gcol(r, tidx); tk = clean_tk(rtk)
                     if not tk or "CVR" in tk or "US931" in tk: continue
                     vol, bp = to_num(gcol(r, vidx)), to_num(gcol(r, oidx))
