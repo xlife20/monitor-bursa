@@ -119,7 +119,8 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
 
             if mode == "closed":
                 if c0.startswith("profit/loss") or c0.startswith("total"):
-                    mode = ""; continue
+                    mode = ""
+                    continue
                 if c0 not in ("", "instrument"):
                     v = to_num(gcol(r, pidx))
                     if v is not None:
@@ -139,7 +140,8 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                 if c0 == "total":
                     v = to_num(gcol(r, aidx))
                     if v is not None and v > 1.0: tot_ff += v; has_ff = True
-                    mode = ""; continue
+                    mode = ""
+                    continue
                 ot, amt, tk = gcol(r, yidx).lower(), to_num(gcol(r, aidx)), clean_tk(gcol(r, tidx))
                 if amt is None: continue
                 is_dep = ot in ("deposit", "depósito", "deposito") and amt > 0
@@ -280,21 +282,24 @@ if st.session_state.imp_x4:
     with st.container(border=True):
         f_xtb = st.file_uploader("Încarcă rapoarte XTB (.xlsx sau .csv):", type=["xlsx", "csv"], accept_multiple_files=True, key="s_xtb")
         if f_xtb and st.button("Procesează și Actualizează XTB", type="primary"):
-            old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
-            seen = load_seen_ids()
-            ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, n_new, n_skip = parse_xtb_files(f_xtb, old_x, seen)
-            save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
-            save_seen_ids(seen)
-            if ff is not None: stats["xtb_cash"] = ff
-            if inve is not None: stats["xtb_inv_eur"] = inve
-            if bmkt is not None: stats["xtb_base_mkt"] = bmkt
-            stats["xtb_closed_pnl"] = round(stats.get("xtb_closed_pnl", 0.0) + cpnl, 2)
-            stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
-            stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
-            stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
-            save_stats(stats)
-            st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
-            st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
+            try:
+                old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
+                seen = load_seen_ids()
+                ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, n_new, n_skip = parse_xtb_files(f_xtb, old_x, seen)
+                save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
+                save_seen_ids(seen)
+                if ff is not None: stats["xtb_cash"] = ff
+                if inve is not None: stats["xtb_inv_eur"] = inve
+                if bmkt is not None: stats["xtb_base_mkt"] = bmkt
+                stats["xtb_closed_pnl"] = round(stats.get("xtb_closed_pnl", 0.0) + cpnl, 2)
+                stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
+                stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
+                stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
+                save_stats(stats)
+                st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
+                st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
+            except Exception as err:
+                st.error(f"Eroare la procesare XTB: {type(err).__name__}: {err}")
 
         with st.expander("⚠️ Opțiuni avansate: Resetare istoric XTB la 0", expanded=False):
             confirm_rst = st.checkbox("Confirm că vreau să resetez DOAR totalurile XTB la 0.00 (Kraken rămâne neatins)", key="chk_rst_xtb")
