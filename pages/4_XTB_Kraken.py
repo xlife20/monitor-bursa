@@ -209,7 +209,7 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
     if has_open:
         for tk, g in pd.DataFrame(open_rows).groupby("Ticker", sort=False):
             oset.add(tk); sh = g["Shares"].sum()
-                        ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
+            ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
             ac = float(next(iter(g["Cur"])))
             prev_div = old_divs_map.get(str(tk), 0.0)
             out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(prev_div + max(divs.get(tk, 0.0), 0.0), 2)})
