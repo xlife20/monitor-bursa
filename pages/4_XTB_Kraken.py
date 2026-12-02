@@ -231,7 +231,7 @@ if st.sidebar.button("🔄 Actualizează prețurile live"): st.cache_data.clear(
 st.markdown("<h1 style='text-align:center;margin-top:6px;margin-bottom:14px;'>XTB &nbsp;&nbsp; Kraken</h1>", unsafe_allow_html=True)
 
 if "imp_msg" in st.session_state and st.session_state.imp_msg:
-    st.success(st.session_state.pop("imp_msg"))
+    st.info(st.session_state["imp_msg"])
 
 tc, stats = st.sidebar.selectbox("Monedă raportare", ("EUR", "USD", "GBP")), load_stats()
 req = ["Ticker", "Company", "Sector", "Shares", "Buy Price", "Current Price", "Currency", "Dividends EUR"]
@@ -296,6 +296,14 @@ if st.session_state.imp_x4:
             save_stats(stats)
             st.session_state.imp_msg = f"✅ Import XTB finalizat: {n_new} tranzacții noi adăugate | {n_skip} tranzacții duplicate ignorate."
             st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
+
+        with st.expander("⚠️ Opțiuni avansate: Resetare istoric la 0", expanded=False):
+            confirm_rst = st.checkbox("Confirm că vreau să resetez toate totalurile la 0.00 (pentru a reîncărca tot istoricul de la zero)", key="chk_rst_xtb")
+            if st.button("🗑️ Confirmă Resetarea la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
+                save_stats({k: 0.0 for k in stats})
+                save_seen_ids(set())
+                st.session_state.imp_msg = "🗑️ Istoricul a fost resetat la 0.00. Acum poți încărca raportul complet!"
+                st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
     ("1. Total<br>Depus", f"{x_dep:,.2f}", "Toate depunerile efectuate în contul XTB"),
