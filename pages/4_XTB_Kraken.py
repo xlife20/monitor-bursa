@@ -22,7 +22,7 @@ def to_num(val):
     except ValueError: return None
 
 def load_stats():
-    d = {"xtb_cash": 164.22, "xtb_closed_pnl": 186.81, "xtb_closed_divs": 23.99, "xtb_dep": 3151.0, "xtb_with": 376.0, "xtb_inv_eur": 2914.35, "xtb_base_mkt": 2856.71, "krk_cash": 78.27, "krk_dep": 258.42, "krk_with": 0.0}
+    d = {"xtb_cash": 0.0, "xtb_closed_pnl": 0.0, "xtb_closed_divs": 0.0, "xtb_dep": 0.0, "xtb_with": 0.0, "xtb_inv_eur": 0.0, "xtb_base_mkt": 0.0, "krk_cash": 0.0, "krk_dep": 0.0, "krk_with": 0.0}
     if STATS_CSV.exists():
         try:
             for _, r in pd.read_csv(STATS_CSV).iterrows():
@@ -36,6 +36,13 @@ def parse_xtb_files(files_list, old_df):
     divs, open_rows, sold_qty = {}, [], {}
     tot_cpnl, tot_ff, has_ff, tot_dep, tot_with = 0.0, 0.0, False, 0.0, 0.0
     ov_mkt, ov_unr, has_ov = 0.0, 0.0, False
+
+    old_divs_map = {}
+    if not old_df.empty and "Ticker" in old_df.columns:
+        for _, r in old_df.iterrows():
+            tk_o = str(r.get("Ticker", "")).strip()
+            if tk_o:
+                old_divs_map[tk_o] = float(pd.to_numeric(r.get("Dividends EUR", 0.0), errors="coerce") or 0.0)
 
     for up_f in files_list:
         rows = []
@@ -138,7 +145,8 @@ def parse_xtb_files(files_list, old_df):
             oset.add(tk); sh = g["Shares"].sum()
             ab = (g["Shares"] * g["Buy"]).sum() / sh if sh > 0 else 0.0
             ac = float(next(iter(g["Cur"])))
-            out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(max(divs.get(tk, 0.0), 0.0), 2)})
+            prev_div = old_divs_map.get(str(tk), 0.0)
+            out.append({"Ticker": str(tk), "Company": str(next(iter(g["Company"]))), "Sector": str(next(iter(g["Sector"]))), "Shares": round(float(sh), 6), "Buy Price": round(float(ab), 4), "Current Price": round(float(ac), 4), "Currency": str(next(iter(g["Currency"]))), "Dividends EUR": round(prev_div + max(divs.get(tk, 0.0), 0.0), 2)})
     elif not old_df.empty:
         for _, r in old_df.iterrows():
             tk = str(r.get("Ticker", "")).strip()
@@ -161,7 +169,7 @@ def parse_xtb_files(files_list, old_df):
 
     inv_eur = round(ov_mkt - ov_unr, 2) if has_ov else None
     c_divs = round(sum(max(v, 0.0) for k, v in divs.items() if k not in oset), 2)
-    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None), has_open
+    return pd.DataFrame(out), (round(tot_ff, 2) if has_ff else None), round(tot_cpnl, 2), c_divs, round(tot_dep, 2), round(tot_with, 2), inv_eur, (round(ov_mkt, 2) if has_ov else None)
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0
@@ -223,7 +231,7 @@ er = fx.get("EUR", 1.08) / fx.get(tc, 1.0)
 ratio = (x_csv_live / x_csv_base) if x_csv_base > 0 else 1.0
 x_inv, x_mkt = stats["xtb_inv_eur"] * er, (stats["xtb_base_mkt"] * er) * ratio
 x_unr = x_mkt - x_inv
-x_cash = (164.22 if abs(stats["xtb_cash"] - 164.59) < 0.5 else stats["xtb_cash"]) * er
+x_cash = stats["xtb_cash"] * er
 x_cpnl, x_tdivs = stats["xtb_closed_pnl"] * er, x_odivs + stats["xtb_closed_divs"] * er
 x_dep, x_with = stats["xtb_dep"] * er, stats["xtb_with"] * er
 x_net_dep = x_dep - x_with
@@ -247,24 +255,18 @@ if hx2.button("📥 Importă XTB", use_container_width=True): st.session_state.i
 
 if st.session_state.imp_x4:
     with st.container(border=True):
-        f_xtb = st.file_uploader("Încarcă raport complet XTB sau parțial (vânzări / dividende):", type=["xlsx", "csv"], accept_multiple_files=True, key="s_xtb")
+        f_xtb = st.file_uploader("Încarcă rapoarte XTB (.xlsx sau .csv):", type=["xlsx", "csv"], accept_multiple_files=True, key="s_xtb")
         if f_xtb and st.button("Procesează și Actualizează XTB", type="primary"):
             old_x = pd.read_csv(XTB_CSV).fillna("") if XTB_CSV.exists() else pd.DataFrame(columns=req)
-            ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt, has_open = parse_xtb_files(f_xtb, old_x)
+            ndf, ff, cpnl, cdiv, dep, wth, inve, bmkt = parse_xtb_files(f_xtb, old_x)
             save_csv_permanent(ndf.reindex(columns=req), XTB_CSV)
             if ff is not None: stats["xtb_cash"] = ff
-            if has_open:
-                if cpnl != 0: stats["xtb_closed_pnl"] = cpnl
-                if cdiv > 0: stats["xtb_closed_divs"] = cdiv
-                if dep > 0: stats["xtb_dep"] = dep
-                if wth > 0: stats["xtb_with"] = wth
-                if inve is not None: stats["xtb_inv_eur"] = inve
-                if bmkt is not None: stats["xtb_base_mkt"] = bmkt
-            else:
-                stats["xtb_closed_pnl"] = round(stats.get("xtb_closed_pnl", 0.0) + cpnl, 2)
-                stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
-                stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
-                stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
+            if inve is not None: stats["xtb_inv_eur"] = inve
+            if bmkt is not None: stats["xtb_base_mkt"] = bmkt
+            stats["xtb_closed_pnl"] = round(stats.get("xtb_closed_pnl", 0.0) + cpnl, 2)
+            stats["xtb_closed_divs"] = round(stats.get("xtb_closed_divs", 0.0) + cdiv, 2)
+            stats["xtb_dep"] = round(stats.get("xtb_dep", 0.0) + dep, 2)
+            stats["xtb_with"] = round(stats.get("xtb_with", 0.0) + wth, 2)
             save_stats(stats); st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
@@ -293,8 +295,8 @@ if st.session_state.imp_k4:
             kdf, kcash, kdep, kwth = parse_krk_all(f_krk)
             if not kdf.empty: save_csv_permanent(kdf.reindex(columns=req), KRK_CSV)
             if kcash is not None: stats["krk_cash"] = kcash
-            if kdep > 0: stats["krk_dep"] = kdep
-            if kwth > 0: stats["krk_with"] = kwth
+            stats["krk_dep"] = round(stats.get("krk_dep", 0.0) + kdep, 2)
+            stats["krk_with"] = round(stats.get("krk_with", 0.0) + kwth, 2)
             save_stats(stats); st.session_state.imp_k4 = False; st.cache_data.clear(); st.rerun()
 
 render_html_tbl([
