@@ -64,9 +64,12 @@ def load_stats():
             for _, r in pd.read_csv(STATS_CSV).iterrows():
                 if str(r.get("key", "")) in d: d[str(r.get("key"))] = float(r.get("val", 0.0))
         except Exception: pass
+    if "_xtb_stats_mem" in st.session_state:
+        d.update(st.session_state["_xtb_stats_mem"])
     return d
 
 def save_stats(d):
+    st.session_state["_xtb_stats_mem"] = dict(d)
     df_s = pd.DataFrame([{"key": k, "val": round(float(v), 4)} for k, v in d.items()])
     df_s.to_csv(STATS_CSV, index=False)
     return save_csv_permanent(df_s, STATS_CSV)
