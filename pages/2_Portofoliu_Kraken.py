@@ -168,5 +168,3 @@ else:
         rec_sum_eur = round(min(max(avg_order_eur * 1.5, 25.0), 80.0), 0)
 
         sc_c1, sc_c2 = st.columns((2.5, 5.5))
-        dca_amt_tc = sc_c1.number_input(
-            f"Sumă de investit ({tc}) [Recomandat: {rec_sum_eur * er:,.0f} {tc}]:",
