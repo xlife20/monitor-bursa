@@ -167,6 +167,19 @@ else:
             "Randament %": lambda x: f"{float(x):+.2f}%"
         }
         styler_c = clean_table(disp_c, fmt_c).style.map(c_pnl, subset=[col_pnl_v, "Randament %"])
+
+        val_clr = "#00e676" if tot_val_now >= tot_cost else "#ff5252"
+        sym_tc = "€" if tc == "EUR" else ("$" if tc == "USD" else "£")
+        tot_cols = st.columns([1.2, 1.0, 1.2, 1.0, 1.15, 1.15, 1.1, 1.0])
+        tot_cols[4].markdown(
+            f"<div style='text-align:center;font-size:14px;font-weight:bold;color:#e0e0e0;margin-bottom:4px;'>{tot_cost * er:,.2f} {sym_tc}</div>",
+            unsafe_allow_html=True
+        )
+        tot_cols[5].markdown(
+            f"<div style='text-align:center;font-size:14px;font-weight:bold;color:{val_clr};margin-bottom:4px;'>{tot_val_now * er:,.2f} {sym_tc}</div>",
+            unsafe_allow_html=True
+        )
+
         h_sub = min((len(disp_c) + 1) * 35 + 8, 340)
         st.dataframe(styler_c, use_container_width=True, hide_index=True, height=h_sub)
 
