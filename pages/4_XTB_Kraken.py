@@ -350,3 +350,81 @@ if st.session_state.imp_x4:
                     save_csv_permanent(df_x_rst, XTB_CSV)
                 st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat complet la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
+render_html_tbl([
+    ("1. Total<br>Depus", f"{x_dep:,.2f}", "Toate depunerile efectuate în contul XTB"),
+    ("2. Total<br>Retras", f"-{x_with:,.2f}", "Bani scoși deja din contul XTB în bancă"),
+    ("3. Capital<br>Net", f"{x_net_dep:,.2f}", "Depuneri minus retrageri"),
+    ("4. Profit<br>Vânzări", f"{x_cpnl:+,.2f}", "Profit sau pierdere din poziții închise"),
+    ("5. Dividende<br>& Dobânzi", f"{x_tdivs:+,.2f}", "Dividende încasate net"),
+    ("6. Profit<br>Reinvestit", f"{x_reinv:+,.2f}", "Profit reinvestit în poziții active"),
+    ("7. Profit<br>Nerealizat", f"{x_unr:+,.2f}", "Profitul sau pierderea pozițiilor deschise"),
+    ("8. Fonduri<br>Libere", f"{x_cash:,.2f}", "Numerar disponibil în cont"),
+    ("9. Total<br>Investit", f"{x_inv:,.2f}", "Costul de achiziție al pozițiilor deschise"),
+    ("10. Valoare<br>Portofoliu", f"{x_mkt:,.2f}", "Valoarea de piață a pozițiilor deschise"),
+    ("11. Valoare<br>Cont", f"{x_val_cont:,.2f}", "Valoare portofoliu plus fonduri libere")
+])
+
+st.divider()
+hk1, hk2 = st.columns((6.8, 1.2))
+hk1.subheader("🪙 Portofoliu Kraken")
+if hk2.button("📥 Importă Kraken", use_container_width=True): st.session_state.imp_k4 = not st.session_state.imp_k4; st.session_state.imp_x4 = False
+
+if st.session_state.imp_k4:
+    with st.container(border=True):
+        f_krk = st.file_uploader("Încarcă raport Kraken Ledgers (.csv):", type=["csv"], key="s_krk")
+        if f_krk and st.button("Procesează și Actualizează Kraken", type="primary"):
+            kdf, kcash, kdep, kwth, df_ktx = parse_krk_all(f_krk)
+            if not kdf.empty:
+                kdf.reindex(columns=req).to_csv(KRK_CSV, index=False)
+                save_csv_permanent(kdf.reindex(columns=req), KRK_CSV)
+            if not df_ktx.empty:
+                df_ktx.to_csv(KRK_HIST_CSV, index=False)
+                save_csv_permanent(df_ktx, KRK_HIST_CSV)
+            if kcash is not None: stats["krk_cash"] = kcash
+            if kdep > 0: stats["krk_dep"] = kdep
+            if kwth > 0: stats["krk_with"] = kwth
+            save_stats(stats); st.session_state.imp_k4 = False; st.cache_data.clear(); st.rerun()
+
+render_html_tbl([
+    ("1. Total<br>Depus", f"{k_dep:,.2f}", "Total depuneri Kraken"),
+    ("2. Total<br>Retras", f"-{k_with:,.2f}", "Total retrageri Kraken"),
+    ("3. Capital<br>Net", f"{k_net_dep:,.2f}", "Depuneri minus retrageri"),
+    ("4. Câștig<br>Staking/Earn", f"{k_earn:+,.2f}", "Recompense Earn / Staking"),
+    ("5. Profit<br>Nerealizat", f"{k_unr:+,.2f}", "Profitul sau pierderea pozițiilor crypto"),
+    ("6. Fonduri<br>Libere", f"{k_cash:,.2f}", "Numerar EUR disponibil în Kraken"),
+    ("7. Total<br>Investit", f"{k_inv:,.2f}", "Costul de achiziție crypto"),
+    ("8. Valoare<br>Portofoliu", f"{k_mkt:,.2f}", "Valoarea de piață crypto"),
+    ("9. Valoare<br>Cont", f"{k_val_cont:,.2f}", "Valoare portofoliu plus cash")
+])
+
+st.divider()
+st.subheader("💰 Dividende Încasate pe Ani și Companii (XTB)")
+dh_df = load_divs_hist()
+if dh_df.empty:
+    st.info("Nu există încă dividende salvate în istoric. Apasă pe **📥 Importă XTB** și încarcă raportul XTB pentru a popula tabelul.")
+else:
+    dh_df["Year"] = dh_df["Year"].astype(str).str.strip()
+    for col_n in ("Gross", "Tax", "Net"):
+        dh_df[col_n] = pd.to_numeric(dh_df[col_n], errors="coerce").fillna(0.0)
+    years_avail = sorted([y for y in dh_df["Year"].unique() if y and y != "nan"], reverse=True)
+    c_yr1, c_yr2 = st.columns((2, 6))
+    sel_yr = c_yr1.selectbox("Selectează Anul:", ["Toți anii"] + years_avail, key="sel_div_year")
+    sub_dh = dh_df if sel_yr == "Toți anii" else dh_df[dh_df["Year"] == sel_yr]
+
+    tot_gross = float(sub_dh["Gross"].sum()) * er
+    tot_tax = float(sub_dh["Tax"].sum()) * er
+    tot_net = float(sub_dh["Net"].sum()) * er
+    c_yr2.markdown(f"<div style='padding-top:28px;font-size:17px;'><b>Total {sel_yr}:</b> &nbsp; Brut: <span style='color:#e0e0e0;'>{tot_gross:,.2f} {tc}</span> &nbsp;|&nbsp; Impozit reținut: <span style='color:#ff5252;'>-{tot_tax:,.2f} {tc}</span> &nbsp;|&nbsp; Net încasat: <span style='color:#00e676;font-weight:bold;'>+{tot_net:,.2f} {tc}</span></div>", unsafe_allow_html=True)
+
+    grp = sub_dh.groupby(["Ticker", "Company"], as_index=False).agg(
+        Plati=("Gross", lambda s: int((s > 0).sum())),
+        Brut=("Gross", "sum"),
+        Impozit=("Tax", "sum"),
+        Net=("Net", "sum")
+    )
+    grp["Brut"] = (grp["Brut"] * er).round(2)
+    grp["Impozit"] = (grp["Impozit"] * er).round(2)
+    grp["Net"] = (grp["Net"] * er).round(2)
+    grp = grp.sort_values(by="Net", ascending=False).reset_index(drop=True)
+    grp.columns = ["Tiker", "Companie", "Nr. Plăți", f"Brut ({tc})", f"Impozit ({tc})", f"Net Încasat ({tc})"]
+    st.dataframe(grp, use_container_width=True, hide_index=True)
