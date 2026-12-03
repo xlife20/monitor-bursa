@@ -26,7 +26,20 @@ for c in req:
     if c not in df.columns: df[c] = 0.0 if c in ("Shares", "Buy Price", "Current Price", "Dividends EUR") else ""
 st.title("🪙 Portofoliu Kraken")
 df = df[df["Ticker"].astype(str).str.strip() != ""].copy()
-tks = list(set(df["Ticker"].astype(str).unique().tolist() + ["BTC-EUR", "ETH-EUR", "XRP-EUR"]))
+
+kh_df = pd.read_csv(KRK_HIST_CSV).fillna("") if KRK_HIST_CSV.exists() else pd.DataFrame(columns=["Ticker", "Date", "Shares", "Price", "Fee_EUR", "Cost_EUR"])
+for col_k in ("Shares", "Price", "Fee_EUR", "Cost_EUR"):
+    kh_df[col_k] = pd.to_numeric(kh_df[col_k], errors="coerce").fillna(0.0) if col_k in kh_df.columns else 0.0
+
+dyn_coins = []
+for tk_item in (df["Ticker"].astype(str).tolist() + kh_df["Ticker"].astype(str).tolist()):
+    tk_clean = tk_item.strip()
+    if tk_clean and tk_clean not in dyn_coins:
+        dyn_coins.append(tk_clean)
+if not dyn_coins:
+    dyn_coins = ["BTC-EUR", "ETH-EUR", "XRP-EUR"]
+
+tks = list(set(df["Ticker"].astype(str).unique().tolist() + dyn_coins))
 acurr = sorted([x for x in df["Currency"].astype(str).unique().tolist() if x.strip()]) or ["EUR", "USD"]
 prices, _, rsim, smam, fx = fetch_data(tks, list(set(acurr + ["EUR", "USD", "GBP"])))
 
@@ -80,34 +93,28 @@ if not v.empty:
     disp.columns = ["Tiker", "Monedă / Activ", "Categ.", "Cantit.", "Preț\nmediu", "RSI\n(14)", "vs SMA\n200 %", "Preț\ncurent", "Mon.", "Valoare\ninvestită", "Valoare\npiață", "Recomp.\nEarn", "Profit /\nPierdere", "Rand.\n%", "Pond.\n%"]
     fmt = {"Cantit.": f_shares, "Preț\nmediu": f_price, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "Preț\ncurent": f_price, "Valoare\ninvestită": f_num2, "Valoare\npiață": f_num2, "Recomp.\nEarn": f_earn, "Profit /\nPierdere": f_num2, "Rand.\n%": f_pct, "Pond.\n%": f_pct}
     styler = clean_table(disp, fmt).style.map(c_pnl, subset=["Profit /\nPierdere", "Rand.\n%", "vs SMA\n200 %"]).map(c_rsi, subset=["RSI\n(14)"])
-    st.dataframe(styler, use_container_width=True, hide_index=True, height=380, column_config=compact_col_cfg(disp.columns))
+    h_main = min((len(disp) + 1) * 35 + 8, 380)
+    st.dataframe(styler, use_container_width=True, hide_index=True, height=h_main, column_config=compact_col_cfg(disp.columns))
     quick_del(df, req, CSV_PATH, "krk")
 
 st.divider()
 st.subheader("📜 Istoric Achiziții și Preț Mediu pe Monedă")
 
-if "sel_krk_btn" not in st.session_state:
-    st.session_state.sel_krk_btn = "BTC-EUR"
+if "sel_krk_btn" not in st.session_state or st.session_state.sel_krk_btn not in dyn_coins:
+    st.session_state.sel_krk_btn = dyn_coins[0]
 
-b1, b2, b3 = st.columns(3)
-if b1.button("₿ BTC-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "BTC-EUR" else "secondary"):
-    st.session_state.sel_krk_btn = "BTC-EUR"
-    st.rerun()
-if b2.button("Ξ ETH-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "ETH-EUR" else "secondary"):
-    st.session_state.sel_krk_btn = "ETH-EUR"
-    st.rerun()
-if b3.button("✕ XRP-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "XRP-EUR" else "secondary"):
-    st.session_state.sel_krk_btn = "XRP-EUR"
-    st.rerun()
+icon_map = {"BTC-EUR": "₿ ", "ETH-EUR": "Ξ ", "XRP-EUR": "✕ "}
+btn_cols = st.columns(len(dyn_coins))
+for idx_b, tk_b in enumerate(dyn_coins):
+    lbl_b = f"{icon_map.get(tk_b, '🪙 ')}{tk_b}"
+    if btn_cols[idx_b].button(lbl_b, use_container_width=True, type="primary" if st.session_state.sel_krk_btn == tk_b else "secondary", key=f"btn_coin_{tk_b}"):
+        st.session_state.sel_krk_btn = tk_b
+        st.rerun()
 
 sel_tk = st.session_state.sel_krk_btn
 if not KRK_HIST_CSV.exists():
     st.info("Încarcă raportul Kraken Ledgers (.csv) în pagina **📊 XTB   Kraken** -> **📥 Importă Kraken** pentru a popula istoricul achizițiilor pe date.")
 else:
-    kh_df = pd.read_csv(KRK_HIST_CSV).fillna("")
-    for col_k in ("Shares", "Price", "Fee_EUR", "Cost_EUR"):
-        kh_df[col_k] = pd.to_numeric(kh_df[col_k], errors="coerce").fillna(0.0) if col_k in kh_df.columns else 0.0
-
     sub_c = kh_df[kh_df["Ticker"].astype(str).str.strip() == sel_tk].sort_values(by="Date", ascending=False).copy()
     if sub_c.empty:
         st.info(f"Nu există încă tranzacții de cumpărare înregistrate pentru **{sel_tk}**.")
@@ -160,7 +167,8 @@ else:
             "Randament %": lambda x: f"{float(x):+.2f}%"
         }
         styler_c = clean_table(disp_c, fmt_c).style.map(c_pnl, subset=[col_pnl_v, "Randament %"])
-        st.dataframe(styler_c, use_container_width=True, hide_index=True, height=340)
+        h_sub = min((len(disp_c) + 1) * 35 + 8, 340)
+        st.dataframe(styler_c, use_container_width=True, hide_index=True, height=h_sub)
 
         st.markdown(f"#### 🎯 Simulator Scădere Preț (-5% / -10%) & Optimizare Preț Mediu ({sel_tk})")
         avg_order_eur = float(sub_c["Cost_EUR"].mean())
