@@ -339,3 +339,14 @@ if st.session_state.imp_x4:
         with st.expander("⚠️ Opțiuni avansate: Resetare istoric XTB la 0", expanded=False):
             confirm_rst = st.checkbox("Confirm că vreau să resetez DOAR totalurile XTB la 0.00 (Kraken rămâne neatins)", key="chk_rst_xtb")
             if st.button("🗑️ Confirmă Resetarea XTB la 0", disabled=not confirm_rst, key="btn_rst_xtb"):
+                new_stats = {k: (0.0 if k.startswith("xtb_") else v) for k, v in stats.items()}
+                save_stats(new_stats)
+                save_seen_ids(set())
+                save_divs_hist(pd.DataFrame(columns=["Year", "Date", "Ticker", "Company", "Gross", "Tax", "Net"]))
+                if XTB_CSV.exists():
+                    df_x_rst = pd.read_csv(XTB_CSV).fillna("")
+                    df_x_rst["Dividends EUR"] = 0.0
+                    df_x_rst.to_csv(XTB_CSV, index=False)
+                    save_csv_permanent(df_x_rst, XTB_CSV)
+                st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat complet la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
+                st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
