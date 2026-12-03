@@ -101,7 +101,6 @@ if b3.button("✕ XRP-EUR", use_container_width=True, type="primary" if st.sessi
     st.rerun()
 
 sel_tk = st.session_state.sel_krk_btn
-
 if not KRK_HIST_CSV.exists():
     st.info("Încarcă raportul Kraken Ledgers (.csv) în pagina **📊 XTB   Kraken** -> **📥 Importă Kraken** pentru a popula istoricul achizițiilor pe date.")
 else:
@@ -168,3 +167,40 @@ else:
         rec_sum_eur = round(min(max(avg_order_eur * 1.5, 25.0), 80.0), 0)
 
         sc_c1, sc_c2 = st.columns((2.5, 5.5))
+        dca_amt_tc = sc_c1.number_input(f"Sumă ({tc}) [Recomandat: {rec_sum_eur * er:,.0f} {tc}]:", min_value=5.0, max_value=5000.0, value=float(round(rec_sum_eur * er, 0)), step=5.0, key=f"dca_amt_{sel_tk}")
+        dca_amt_eur = dca_amt_tc / er
+        sc_c2.markdown(f"<div style='padding-top:28px;font-size:15px;'>💡 <b>Recomandare:</b> Comanda ta medie este <b>{avg_order_eur * er:,.2f} {tc}</b>. Investind <b>{dca_amt_tc:,.2f} {tc}</b> (~1.5x comanda medie, inclusiv comision 0.40%), obții o scădere optimă a prețului mediu.</div>", unsafe_allow_html=True)
+
+        sim_rows = []
+        for drop_pct in (5, 10):
+            target_p_eur = cur_p_eur * (1.0 - drop_pct / 100.0)
+            net_fiat_eur = dca_amt_eur * (1.0 - 0.004)
+            new_sh = (net_fiat_eur / target_p_eur) if target_p_eur > 0 else 0.0
+            comb_sh = tot_sh + new_sh
+            comb_cost = tot_cost + dca_amt_eur
+            new_avg_eur = (comb_cost / comb_sh) if comb_sh > 0 else avg_p
+            drop_avg_eur = new_avg_eur - avg_p
+            drop_avg_pct = (drop_avg_eur / avg_p * 100.0) if avg_p > 0 else 0.0
+
+            p_fmt = (lambda x: f"{x:,.4f}") if cur_p_eur < 10 else (lambda x: f"{x:,.2f}")
+            sim_rows.append({
+                "Scenariu Scădere": f"Scădere -{drop_pct}% față de prețul curent",
+                f"Preț Țintă Cumpărare ({tc})": p_fmt(target_p_eur * er),
+                f"Sumă Investită ({tc})": f"{dca_amt_tc:,.2f}",
+                "Cantitate Nouă": f"{new_sh:.8f}".rstrip("0").rstrip("."),
+                f"Preț Mediu Actual ({tc})": p_fmt(avg_p * er),
+                f"Preț Mediu Nou ({tc})": p_fmt(new_avg_eur * er),
+                f"Reducere Preț Mediu ({tc})": f"{drop_avg_eur * er:+,.2f} ({drop_avg_pct:+.2f}%)"
+            })
+
+        st.dataframe(pd.DataFrame(sim_rows), use_container_width=True, hide_index=True)
+
+st.divider()
+st.subheader("Editare poziții (portfolio_kraken.csv)")
+ed = st.data_editor(v.reindex(columns=req), num_rows="dynamic", use_container_width=True, key="ed_krk")
+if st.button("Salvează modificările în portfolio_kraken.csv"):
+    up = ed if cf == "Toate (Consolidat)" else pd.concat([df[df["Currency"] != cf].reindex(columns=req), ed], ignore_index=True)
+    if not up.empty:
+        ok = save_csv_permanent(up, CSV_PATH)
+        st.cache_data.clear()
+        st.success("Salvat permanent pe GitHub!" if ok else "Salvat local!")
