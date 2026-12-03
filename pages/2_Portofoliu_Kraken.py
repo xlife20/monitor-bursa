@@ -5,7 +5,9 @@ from pathlib import Path
 from utils import save_csv_permanent, fetch_data, c_pnl, c_rsi, f_price, f_shares, f_num2, f_rsi, f_sma, f_pct, clean_table, compact_col_cfg, quick_del
 
 st.set_page_config(page_title="Portofoliu Kraken", layout="wide")
-CSV_PATH = Path(__file__).resolve().parent.parent / "portfolio_kraken.csv"
+BASE = Path(__file__).resolve().parent.parent
+CSV_PATH = BASE / "portfolio_kraken.csv"
+KRK_HIST_CSV = BASE / "kraken_history.csv"
 
 st.markdown("<style>div[data-testid='stButton'] button p {font-size: 15px !important; font-weight: 700 !important;}</style>", unsafe_allow_html=True)
 
@@ -80,13 +82,37 @@ if not v.empty:
     styler = clean_table(disp, fmt).style.map(c_pnl, subset=["Profit /\nPierdere", "Rand.\n%", "vs SMA\n200 %"]).map(c_rsi, subset=["RSI\n(14)"])
     st.dataframe(styler, use_container_width=True, hide_index=True, height=400, column_config=compact_col_cfg(disp.columns))
     quick_del(df, req, CSV_PATH, "krk")
-    l1, r1 = st.columns(2)
-    with l1:
-        st.subheader(f"Profit / Pierdere Total ({tc})")
-        st.bar_chart(v.set_index("Ticker")[["PnL"]].assign(Color=np.where(v["PnL"] >= 0, "#00e676", "#ff5252")), y="PnL", color="Color")
-    with r1:
-        st.subheader(f"Valoare de piață ({tc})")
-        st.bar_chart(v.set_index("Ticker")["Mkt"], color="#29b6f6")
+
+st.divider()
+st.subheader("📜 Istoric Achiziții și Preț Mediu pe Monedă (BTC, ETH, XRP)")
+if not KRK_HIST_CSV.exists():
+    st.info("Încarcă raportul Kraken Ledgers (.csv) în pagina **📊 XTB   Kraken** -> **📥 Importă Kraken** pentru a popula istoricul achizițiilor pe date și calculul prețului mediu.")
+else:
+    kh_df = pd.read_csv(KRK_HIST_CSV).fillna("")
+    if kh_df.empty:
+        st.info("Nu există încă tranzacții de cumpărare înregistrate.")
+    else:
+        for col_k in ("Shares", "Price", "Cost_EUR"):
+            kh_df[col_k] = pd.to_numeric(kh_df[col_k], errors="coerce").fillna(0.0)
+        coins = sorted(kh_df["Ticker"].astype(str).unique().tolist())
+        sel_coin = st.selectbox("Filtrează moneda:", ["Toate monedele"] + coins, key="sel_krk_coin")
+        show_coins = coins if sel_coin == "Toate monedele" else [sel_coin]
+
+        for tk_c in show_coins:
+            sub_c = kh_df[kh_df["Ticker"] == tk_c].sort_values(by="Date", ascending=True).copy()
+            tot_sh = float(sub_c["Shares"].sum())
+            tot_cost = float(sub_c["Cost_EUR"].sum())
+            avg_p = (tot_cost / tot_sh) if tot_sh > 0 else 0.0
+            sh_fmt = f"{tot_sh:.8f}".rstrip("0").rstrip(".")
+
+            st.markdown(f"#### 🪙 {tk_c} &nbsp;|&nbsp; Cantitate totală: **`{sh_fmt}`** &nbsp;|&nbsp; Preț mediu achiziție: **`{avg_p * er:,.2f} {tc}`** &nbsp;|&nbsp; Total investit: **`{tot_cost * er:,.2f} {tc}`**")
+            disp_c = sub_c[["Date", "Shares", "Price", "Cost_EUR"]].copy()
+            disp_c["Date"] = disp_c["Date"].astype(str)
+            disp_c["Shares"] = disp_c["Shares"].apply(lambda x: f"{x:.8f}".rstrip("0").rstrip("."))
+            disp_c["Price"] = disp_c["Price"].apply(lambda x: f"{x * er:,.2f} {tc}")
+            disp_c["Cost_EUR"] = disp_c["Cost_EUR"].apply(lambda x: f"{x * er:,.2f} {tc}")
+            disp_c.columns = ["Data cumpărării", "Cantitate cumpărată", f"Preț achiziție ({tc})", f"Sumă investită ({tc})"]
+            st.dataframe(disp_c, use_container_width=True, hide_index=True)
 
 st.subheader("Editare poziții (portfolio_kraken.csv)")
 ed = st.data_editor(v.reindex(columns=req), num_rows="dynamic", use_container_width=True, key="ed_krk")
