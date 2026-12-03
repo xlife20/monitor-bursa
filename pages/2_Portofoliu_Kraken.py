@@ -170,13 +170,13 @@ else:
 
         val_clr = "#00e676" if tot_val_now >= tot_cost else "#ff5252"
         sym_tc = "€" if tc == "EUR" else ("$" if tc == "USD" else "£")
-        tot_cols = st.columns([1.2, 1.0, 1.2, 1.0, 1.15, 1.15, 1.1, 1.0])
+        tot_cols = st.columns([1.25, 0.95, 1.25, 0.95, 1.2, 1.2, 1.2, 1.0])
         tot_cols[4].markdown(
-            f"<div style='text-align:center;font-size:14px;font-weight:bold;color:#e0e0e0;margin-bottom:4px;'>{tot_cost * er:,.2f} {sym_tc}</div>",
+            f"<div style='text-align:center;font-size:22px;font-weight:bold;color:#e0e0e0;margin-bottom:4px;'>{tot_cost * er:,.2f} {sym_tc}</div>",
             unsafe_allow_html=True
         )
         tot_cols[5].markdown(
-            f"<div style='text-align:center;font-size:14px;font-weight:bold;color:{val_clr};margin-bottom:4px;'>{tot_val_now * er:,.2f} {sym_tc}</div>",
+            f"<div style='text-align:center;font-size:22px;font-weight:bold;color:{val_clr};margin-bottom:4px;'>{tot_val_now * er:,.2f} {sym_tc}</div>",
             unsafe_allow_html=True
         )
 
