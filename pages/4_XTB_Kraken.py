@@ -207,8 +207,6 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
                         if rtk.endswith(".UK"): curr = "USD" if any(x in tk for x in ("ISLN", "EGLN", "SGLD", "COPX")) else "GBP"
                     open_rows.append(dict(Ticker=tk, Company=comp, Sector=sec, Shares=vol, Buy=bp, Cur=cp, Currency=curr))
 
-    out, oset = [], set()
-    has_open = len(open_rows) > 0
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0, pd.DataFrame()
@@ -228,22 +226,27 @@ def parse_krk_all(up_f):
         if t == "deposit" and amt > 0 and uv > 0:
             c_eur = uv / 1.168
             cost[a] = cost.get(a, 0.0) + c_eur; kdep += c_eur
-            buy_txs.append({"Ticker": f"{a}-EUR", "Date": dt_s, "Shares": round(net, 8), "Price": round(c_eur / net, 4), "Cost_EUR": round(c_eur, 2)})
+            buy_txs.append({"Ticker": f"{a}-EUR", "Date": dt_s, "Shares": round(net, 8), "Price": round(c_eur / net, 4), "Fee_EUR": 0.0, "Cost_EUR": round(c_eur, 2)})
         if t in ("reward", "staking", "earn", "airdrop", "dividend") and net > 0: rew[a] = rew.get(a, 0.0) + (uv / 1.10 if uv > 0 else 0.0)
     if ref:
         for _, g in kdf.groupby(ref):
             cr, fr = g[~g["norm"].isin({"EUR", "USD", "GBP"}) & g["type"].isin(("trade", "spend", "receive"))], g[g["norm"].isin({"EUR", "USD", "GBP"}) & g["type"].isin(("trade", "spend", "receive"))]
             if not cr.empty and not fr.empty and float(cr["amount"].sum()) > 0:
                 ca = str(next(iter(cr["norm"])))
+                sh_gross = float(cr["amount"].sum())
                 sh_b = float((cr["amount"] - cr["fee"]).sum())
-                c_eur = abs(float(fr["amount"].sum())) + float(fr["fee"].sum())
+                fiat_spent = abs(float(fr["amount"].sum()))
+                fiat_fee = float(fr["fee"].sum())
+                c_eur = fiat_spent + fiat_fee
                 cost[ca] = cost.get(ca, 0.0) + c_eur
                 dt_s = str(next(iter(cr["time"])))[:16] if "time" in cr.columns else ""
                 if sh_b > 0:
-                    buy_txs.append({"Ticker": f"{ca}-EUR", "Date": dt_s, "Shares": round(sh_b, 8), "Price": round(c_eur / sh_b, 4), "Cost_EUR": round(c_eur, 2)})
+                    exec_price = fiat_spent / sh_gross if sh_gross > 0 else (c_eur / sh_b)
+                    fee_eur_val = fiat_fee if fiat_fee > 0 else (float(cr["fee"].sum()) * exec_price)
+                    buy_txs.append({"Ticker": f"{ca}-EUR", "Date": dt_s, "Shares": round(sh_b, 8), "Price": round(exec_price, 4), "Fee_EUR": round(fee_eur_val, 4), "Cost_EUR": round(c_eur, 2)})
     rows = [{"Ticker": f"{a}-EUR", "Company": get_meta(f"{a}-EUR")[0], "Sector": "Crypto", "Shares": round(sh, 8), "Buy Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Current Price": round((cost.get(a, 0.0) / sh) if cost.get(a, 0.0) > 0 else 0.0, 4), "Currency": "EUR", "Dividends EUR": round(rew.get(a, 0.0), 4)} for a, sh in hold.items() if sh > 1e-7]
     er = kdf[kdf["norm"] == "EUR"]
-    df_txs = pd.DataFrame(buy_txs) if buy_txs else pd.DataFrame(columns=["Ticker", "Date", "Shares", "Price", "Cost_EUR"])
+    df_txs = pd.DataFrame(buy_txs) if buy_txs else pd.DataFrame(columns=["Ticker", "Date", "Shares", "Price", "Fee_EUR", "Cost_EUR"])
     return pd.DataFrame(rows), (round(float((er["amount"] - er["fee"]).sum()), 2) if not er.empty else None), round(kdep, 2), round(kwth, 2), df_txs
 
 for k_ss in ("imp_x4", "imp_k4"):
@@ -297,7 +300,6 @@ k_val_cont = k_mkt + k_cash
 k_dep = max(stats["krk_dep"] * er, k_inv + k_cash)
 k_with = stats["krk_with"] * er
 k_net_dep = k_dep - k_with
-
 def render_html_tbl(cols_list):
     ths = "".join([f"<th title='{tip}' style='border:1px solid #333;padding:8px 3px;text-align:center;font-weight:bold;background:#1e222d;color:#fff;font-size:14px;line-height:1.25;cursor:help;'>{lbl}</th>" for lbl, _, tip in cols_list])
     tds = "".join([f"<td title='{tip}' style='border:1px solid #333;padding:10px 3px;text-align:center;font-weight:bold;font-size:16px;color:{('#00e676' if str(val).startswith('+') else ('#ff5252' if str(val).startswith('-') else '#e0e0e0'))};'>{val}</td>" for _, val, tip in cols_list])
@@ -350,6 +352,7 @@ if st.session_state.imp_x4:
                     save_csv_permanent(df_x_rst, XTB_CSV)
                 st.session_state.imp_msg = "🗑️ Istoricul XTB a fost resetat complet la 0.00 (Kraken a rămas intact). Acum poți încărca raportul complet XTB!"
                 st.session_state.imp_x4 = False; st.cache_data.clear(); st.rerun()
+
 render_html_tbl([
     ("1. Total<br>Depus", f"{x_dep:,.2f}", "Toate depunerile efectuate în contul XTB"),
     ("2. Total<br>Retras", f"-{x_with:,.2f}", "Bani scoși deja din contul XTB în bancă"),
