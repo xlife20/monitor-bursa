@@ -26,7 +26,7 @@ for c in req:
     if c not in df.columns: df[c] = 0.0 if c in ("Shares", "Buy Price", "Current Price", "Dividends EUR") else ""
 st.title("🪙 Portofoliu Kraken")
 df = df[df["Ticker"].astype(str).str.strip() != ""].copy()
-tks = df["Ticker"].astype(str).unique().tolist()
+tks = list(set(df["Ticker"].astype(str).unique().tolist() + ["BTC-EUR", "ETH-EUR", "XRP-EUR"]))
 acurr = sorted([x for x in df["Currency"].astype(str).unique().tolist() if x.strip()]) or ["EUR", "USD"]
 prices, _, rsim, smam, fx = fetch_data(tks, list(set(acurr + ["EUR", "USD", "GBP"])))
 
@@ -80,40 +80,85 @@ if not v.empty:
     disp.columns = ["Tiker", "Monedă / Activ", "Categ.", "Cantit.", "Preț\nmediu", "RSI\n(14)", "vs SMA\n200 %", "Preț\ncurent", "Mon.", "Valoare\ninvestită", "Valoare\npiață", "Recomp.\nEarn", "Profit /\nPierdere", "Rand.\n%", "Pond.\n%"]
     fmt = {"Cantit.": f_shares, "Preț\nmediu": f_price, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "Preț\ncurent": f_price, "Valoare\ninvestită": f_num2, "Valoare\npiață": f_num2, "Recomp.\nEarn": f_earn, "Profit /\nPierdere": f_num2, "Rand.\n%": f_pct, "Pond.\n%": f_pct}
     styler = clean_table(disp, fmt).style.map(c_pnl, subset=["Profit /\nPierdere", "Rand.\n%", "vs SMA\n200 %"]).map(c_rsi, subset=["RSI\n(14)"])
-    st.dataframe(styler, use_container_width=True, hide_index=True, height=400, column_config=compact_col_cfg(disp.columns))
+    st.dataframe(styler, use_container_width=True, hide_index=True, height=380, column_config=compact_col_cfg(disp.columns))
     quick_del(df, req, CSV_PATH, "krk")
 
 st.divider()
-st.subheader("📜 Istoric Achiziții și Preț Mediu pe Monedă (BTC, ETH, XRP)")
+st.subheader("📜 Istoric Achiziții și Preț Mediu pe Monedă")
+
+if "sel_krk_btn" not in st.session_state:
+    st.session_state.sel_krk_btn = "BTC-EUR"
+
+b1, b2, b3 = st.columns(3)
+if b1.button("₿ BTC-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "BTC-EUR" else "secondary"):
+    st.session_state.sel_krk_btn = "BTC-EUR"
+    st.rerun()
+if b2.button("Ξ ETH-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "ETH-EUR" else "secondary"):
+    st.session_state.sel_krk_btn = "ETH-EUR"
+    st.rerun()
+if b3.button("✕ XRP-EUR", use_container_width=True, type="primary" if st.session_state.sel_krk_btn == "XRP-EUR" else "secondary"):
+    st.session_state.sel_krk_btn = "XRP-EUR"
+    st.rerun()
+
+sel_tk = st.session_state.sel_krk_btn
+
 if not KRK_HIST_CSV.exists():
-    st.info("Încarcă raportul Kraken Ledgers (.csv) în pagina **📊 XTB   Kraken** -> **📥 Importă Kraken** pentru a popula istoricul achizițiilor pe date și calculul prețului mediu.")
+    st.info("Încarcă raportul Kraken Ledgers (.csv) în pagina **📊 XTB   Kraken** -> **📥 Importă Kraken** pentru a popula istoricul achizițiilor pe date.")
 else:
     kh_df = pd.read_csv(KRK_HIST_CSV).fillna("")
-    if kh_df.empty:
-        st.info("Nu există încă tranzacții de cumpărare înregistrate.")
+    for col_k in ("Shares", "Price", "Cost_EUR"):
+        kh_df[col_k] = pd.to_numeric(kh_df.get(col_k, 0.0), errors="coerce").fillna(0.0)
+
+    sub_c = kh_df[kh_df["Ticker"].astype(str).str.strip() == sel_tk].sort_values(by="Date", ascending=False).copy()
+    if sub_c.empty:
+        st.info(f"Nu există încă tranzacții de cumpărare înregistrate pentru **{sel_tk}**.")
     else:
-        for col_k in ("Shares", "Price", "Cost_EUR"):
-            kh_df[col_k] = pd.to_numeric(kh_df[col_k], errors="coerce").fillna(0.0)
-        coins = sorted(kh_df["Ticker"].astype(str).unique().tolist())
-        sel_coin = st.selectbox("Filtrează moneda:", ["Toate monedele"] + coins, key="sel_krk_coin")
-        show_coins = coins if sel_coin == "Toate monedele" else [sel_coin]
+        cur_p_eur = float(prices.get(sel_tk) or (df[df["Ticker"] == sel_tk]["Current Price"].iloc[0] if not df[df["Ticker"] == sel_tk].empty else 0.0))
+        tot_sh = float(sub_c["Shares"].sum())
+        tot_cost = float(sub_c["Cost_EUR"].sum())
+        avg_p = (tot_cost / tot_sh) if tot_sh > 0 else 0.0
+        tot_val_now = tot_sh * cur_p_eur
+        tot_pnl_coin = tot_val_now - tot_cost
+        tot_ret_coin = (tot_pnl_coin / tot_cost * 100) if tot_cost > 0 else 0.0
+        sh_fmt = f"{tot_sh:.8f}".rstrip("0").rstrip(".")
 
-        for tk_c in show_coins:
-            sub_c = kh_df[kh_df["Ticker"] == tk_c].sort_values(by="Date", ascending=True).copy()
-            tot_sh = float(sub_c["Shares"].sum())
-            tot_cost = float(sub_c["Cost_EUR"].sum())
-            avg_p = (tot_cost / tot_sh) if tot_sh > 0 else 0.0
-            sh_fmt = f"{tot_sh:.8f}".rstrip("0").rstrip(".")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric(f"Cantitate Totală {sel_tk}", sh_fmt)
+        m2.metric("Preț Mediu Achiziție", f"{avg_p * er:,.4f} {tc}" if avg_p < 10 else f"{avg_p * er:,.2f} {tc}")
+        m3.metric("Preț Curent Piață", f"{cur_p_eur * er:,.4f} {tc}" if cur_p_eur < 10 else f"{cur_p_eur * er:,.2f} {tc}")
+        m4.metric("Câștig / Pierdere Total", f"{tot_pnl_coin * er:+,.2f} {tc}", f"{tot_ret_coin:+.2f}%")
 
-            st.markdown(f"#### 🪙 {tk_c} &nbsp;|&nbsp; Cantitate totală: **`{sh_fmt}`** &nbsp;|&nbsp; Preț mediu achiziție: **`{avg_p * er:,.2f} {tc}`** &nbsp;|&nbsp; Total investit: **`{tot_cost * er:,.2f} {tc}`**")
-            disp_c = sub_c[["Date", "Shares", "Price", "Cost_EUR"]].copy()
-            disp_c["Date"] = disp_c["Date"].astype(str)
-            disp_c["Shares"] = disp_c["Shares"].apply(lambda x: f"{x:.8f}".rstrip("0").rstrip("."))
-            disp_c["Price"] = disp_c["Price"].apply(lambda x: f"{x * er:,.2f} {tc}")
-            disp_c["Cost_EUR"] = disp_c["Cost_EUR"].apply(lambda x: f"{x * er:,.2f} {tc}")
-            disp_c.columns = ["Data cumpărării", "Cantitate cumpărată", f"Preț achiziție ({tc})", f"Sumă investită ({tc})"]
-            st.dataframe(disp_c, use_container_width=True, hide_index=True)
+        sub_c["Valoare_Acum"] = sub_c["Shares"] * cur_p_eur
+        sub_c["PnL_EUR"] = sub_c["Valoare_Acum"] - sub_c["Cost_EUR"]
+        sub_c["Rand_Pct"] = np.where(sub_c["Cost_EUR"] > 0, (sub_c["PnL_EUR"] / sub_c["Cost_EUR"]) * 100, 0.0)
 
+        disp_c = pd.DataFrame({
+            "Data cumpărării": sub_c["Date"].astype(str),
+            "Cantitate": sub_c["Shares"],
+            f"Preț achiziție ({tc})": sub_c["Price"] * er,
+            f"Sumă investită ({tc})": sub_c["Cost_EUR"] * er,
+            f"Valoare actuală ({tc})": sub_c["Valoare_Acum"] * er,
+            f"Câștig / Pierdere ({tc})": sub_c["PnL_EUR"] * er,
+            "Randament %": sub_c["Rand_Pct"]
+        })
+
+        col_buy_p = f"Preț achiziție ({tc})"
+        col_inv_v = f"Sumă investită ({tc})"
+        col_cur_v = f"Valoare actuală ({tc})"
+        col_pnl_v = f"Câștig / Pierdere ({tc})"
+
+        fmt_c = {
+            "Cantitate": f_shares,
+            col_buy_p: f_price,
+            col_inv_v: f_num2,
+            col_cur_v: f_num2,
+            col_pnl_v: lambda x: f"{float(x):+,.2f}",
+            "Randament %": lambda x: f"{float(x):+.2f}%"
+        }
+        styler_c = clean_table(disp_c, fmt_c).style.map(c_pnl, subset=[col_pnl_v, "Randament %"])
+        st.dataframe(styler_c, use_container_width=True, hide_index=True, height=340)
+
+st.divider()
 st.subheader("Editare poziții (portfolio_kraken.csv)")
 ed = st.data_editor(v.reindex(columns=req), num_rows="dynamic", use_container_width=True, key="ed_krk")
 if st.button("Salvează modificările în portfolio_kraken.csv"):
