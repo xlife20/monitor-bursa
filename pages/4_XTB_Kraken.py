@@ -209,7 +209,6 @@ def parse_xtb_files(files_list, old_df, seen_ids=None):
 
     out, oset = [], set()
     has_open = len(open_rows) > 0
-
 def parse_krk_all(up_f):
     kdf = pd.read_csv(up_f); kdf.columns = kdf.columns.str.lower().str.strip()
     if not {"asset", "amount", "type"}.issubset(set(kdf.columns)): return pd.DataFrame(), None, 0.0, 0.0, pd.DataFrame()
