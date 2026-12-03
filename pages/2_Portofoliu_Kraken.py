@@ -107,7 +107,8 @@ if not KRK_HIST_CSV.exists():
 else:
     kh_df = pd.read_csv(KRK_HIST_CSV).fillna("")
     for col_k in ("Shares", "Price", "Fee_EUR", "Cost_EUR"):
-        kh_df[col_k] = pd.to_numeric(kh_df.get(col_k, 0.0), errors="coerce").fillna(0.0)
+        kh_df[col_k] = pd.to_numeric(kh_df[col_k], errors="coerce").fillna(0.0) if col_k in kh_df.columns else 0.0
+
 
     sub_c = kh_df[kh_df["Ticker"].astype(str).str.strip() == sel_tk].sort_values(by="Date", ascending=False).copy()
     if sub_c.empty:
