@@ -488,15 +488,8 @@ else:
     grp["Net"] = (grp["Net"] * er).round(2)
     grp = grp.sort_values(by="Net", ascending=False).reset_index(drop=True)
     grp.columns = ["Tiker", "Companie", "Nr. Plăți", f"Brut ({tc})", f"Impozit ({tc})", f"Net Încasat ({tc})"]
-        st.caption("Apasă pe un rând din tabel pentru a vedea fiecare dată la care ai primit dividend, suma încasată și totalul.")
-    ev_div = st.dataframe(
-        grp,
-        use_container_width=True,
-        hide_index=True,
-        on_select="rerun",
-        selection_mode="single-row",
-        key="tbl_divs_summary"
-    )
+    st.caption("Apasă pe un rând din tabel pentru a vedea fiecare dată la care ai primit dividend, suma încasată și totalul.")
+    ev_div = st.dataframe(grp, use_container_width=True, hide_index=True, on_select="rerun", selection_mode="single-row", key="tbl_divs_summary")
 
     if ev_div.selection.rows:
         sel_idx = ev_div.selection.rows[0]
@@ -504,11 +497,7 @@ else:
         sel_comp = grp.iloc[sel_idx]["Companie"]
 
         det_df = sub_dh[sub_dh["Ticker"] == sel_tk].copy()
-        det_daily = det_df.groupby("Date", as_index=False).agg(
-            Brut=("Gross", "sum"),
-            Impozit=("Tax", "sum"),
-            Net=("Net", "sum")
-        )
+        det_daily = det_df.groupby("Date", as_index=False).agg(Brut=("Gross", "sum"), Impozit=("Tax", "sum"), Net=("Net", "sum"))
         det_daily["Brut"] = (det_daily["Brut"] * er).round(2)
         det_daily["Impozit"] = (det_daily["Impozit"] * er).round(2)
         det_daily["Net"] = (det_daily["Net"] * er).round(2)
@@ -521,12 +510,7 @@ else:
         medie_net = round(t_net / nr_plati, 2) if nr_plati > 0 else 0.0
 
         det_daily.columns = ["Data Plății", f"Brut ({tc})", f"Impozit ({tc})", f"Net Încasat ({tc})"]
-        tot_row = pd.DataFrame([{
-            "Data Plății": f"TOTAL ({nr_plati} plăți)",
-            f"Brut ({tc})": t_brut,
-            f"Impozit ({tc})": t_imp,
-            f"Net Încasat ({tc})": t_net
-        }])
+        tot_row = pd.DataFrame([{"Data Plății": f"TOTAL ({nr_plati} plăți)", f"Brut ({tc})": t_brut, f"Impozit ({tc})": t_imp, f"Net Încasat ({tc})": t_net}])
         det_final = pd.concat([det_daily, tot_row], ignore_index=True)
 
         with st.container(border=True):
