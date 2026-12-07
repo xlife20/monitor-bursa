@@ -583,3 +583,7 @@ Year,Date,Ticker,Company,Gross,Tax,Net
 2025,2025-03-18,UNH,UnitedHealth,0.09,0.0,0.09
 2025,2025-03-03,F,Ford Motor,0.0,0.17,-0.17
 2025,2025-03-03,F,Ford Motor,0.57,0.0,0.57
+2026,2026-12-07,PFE,Pfizer,0.0,0.12,-0.12
+2026,2026-12-07,PFE,Pfizer,0.79,0.0,0.79
+2026,2026-12-07,LYB,LyondellBasell,3.47,0.0,3.47
+2026,2026-12-03,DGE.L,Diageo,2.44,0.0,2.44
