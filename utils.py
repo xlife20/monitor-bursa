@@ -5,6 +5,20 @@ import yfinance as yf
 import base64, json, re, urllib.request
 from pathlib import Path
 
+try:
+    from tvDatafeed import TvDatafeed, Interval
+    HAS_TV = True
+except Exception:
+    HAS_TV = False
+
+TV_MAP = {
+    "VTOP.DE": ("VT0P", "XETR"),
+    "VETH.DE": ("VETH", "XETR"),
+    "VBTC.DE": ("VBTC", "XETR"),
+    "SPYD.DE": ("SPYD", "XETR"),
+    "ABF.L":   ("ABF",  "LSE"),
+}
+
 if "_gh_last_err" in st.session_state and st.session_state["_gh_last_err"]:
     st.error(st.session_state.pop("_gh_last_err"))
 
@@ -85,43 +99,98 @@ def get_meta(t):
     if not curr:
         curr = "EUR" if (t.endswith(".DE") or t.endswith(".MC") or "-EUR" in t) else ("GBP" if t.endswith(".L") else "USD")
     return str(comp), str(sec), str(curr).upper()
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _fetch_tv_hist(t):
+    if not HAS_TV:
+        return pd.DataFrame()
+    try:
+        if t in TV_MAP:
+            tv_sym, tv_exch = TV_MAP[t]
+        elif t.endswith(".DE"):
+            tv_sym, tv_exch = t.split(".")[0], "XETR"
+        elif t.endswith(".L"):
+            tv_sym, tv_exch = t.split(".")[0], "LSE"
+        elif t.endswith(".MC"):
+            tv_sym, tv_exch = t.split(".")[0], "BME"
+        elif "-EUR" in t or "-USD" in t:
+            tv_sym, tv_exch = t.replace("-", ""), "CRYPTO"
+        else:
+            tv_sym, tv_exch = t, "NASDAQ"
+
+        tv = TvDatafeed()
+        df = tv.get_hist(symbol=tv_sym, exchange=tv_exch, interval=Interval.in_daily, n_bars=250)
+        if df is not None and not df.empty:
+            return df.rename(columns={"open": "Open", "high": "High", "low": "Low", "close": "Close", "volume": "Volume"})
+    except Exception:
+        pass
+    return pd.DataFrame()
+
+def _calc_metrics_from_df(sub_d, sc):
+    s = sub_d["Close"].dropna()
+    if s.empty:
+        return None
+    p_cur = float(s.iloc[-1]) * sc
+    lo_s = sub_d["Low"].dropna() if "Low" in sub_d else s
+    hi_s = sub_d["High"].dropna() if "High" in sub_d else s
+    lo52 = float(lo_s.min()) * sc
+    hi52 = float(hi_s.max()) * sc
+    chg = None
+    if len(s) >= 2:
+        p_prev = float(s.iloc[-2]) * sc
+        if p_prev > 0:
+            chg = (p_cur - p_prev) / p_prev * 100.0
+    rsi = None
+    if len(s) >= 15:
+        d = s.diff()
+        g = d.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
+        l = (-d.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
+        rs = g.iloc[-1] / l.iloc[-1] if l.iloc[-1] != 0 else 100.0
+        rsi = 100.0 - (100.0 / (1.0 + rs))
+    sma = float(s.tail(200).mean()) * sc if len(s) >= 200 else None
+    return p_cur, chg, rsi, sma, lo52, hi52, len(s)
+
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_data(tickers, currencies):
     prices, changes, rsim, smam, lo52m, hi52m = {}, {}, {}, {}, {}, {}
     uk_p = {"DGE.L", "BATS.L", "ABF.L"}
     clean_tks = [str(t).strip() for t in tickers if str(t).strip()]
     if clean_tks:
+        data = pd.DataFrame()
         try:
             data = yf.download(clean_tks, period="1y", interval="1d", group_by="ticker", progress=False, threads=True)
-            for t in clean_tks:
-                try:
-                    sub_d = data[t] if len(clean_tks) > 1 else data
-                    s = sub_d["Close"].dropna()
-                    if s.empty:
-                        continue
-                    sc = 0.01 if t in uk_p else 1.0
-                    p_cur = float(s.iloc[-1]) * sc
-                    prices[t] = p_cur
-                    lo_s = sub_d["Low"].dropna() if "Low" in sub_d else s
-                    hi_s = sub_d["High"].dropna() if "High" in sub_d else s
-                    lo52m[t] = float(lo_s.min()) * sc
-                    hi52m[t] = float(hi_s.max()) * sc
-                    if len(s) >= 2:
-                        p_prev = float(s.iloc[-2]) * sc
-                        if p_prev > 0:
-                            changes[t] = (p_cur - p_prev) / p_prev * 100.0
-                    if len(s) >= 15:
-                        d = s.diff()
-                        g = d.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
-                        l = (-d.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
-                        rs = g.iloc[-1] / l.iloc[-1] if l.iloc[-1] != 0 else 100.0
-                        rsim[t] = 100.0 - (100.0 / (1.0 + rs))
-                    if len(s) >= 200:
-                        smam[t] = float(s.tail(200).mean()) * sc
-                except Exception:
-                    pass
         except Exception:
             pass
+        for t in clean_tks:
+            sc = 0.01 if t in uk_p else 1.0
+            res = None
+            try:
+                if not data.empty:
+                    sub_d = data[t] if len(clean_tks) > 1 else data
+                    res = _calc_metrics_from_df(sub_d, sc)
+            except Exception:
+                pass
+
+            # Fallback TradingView dacă Yahoo nu are date sau are sub 200 de zile pentru SMA 200
+            if res is None or res[6] < 200:
+                tv_df = _fetch_tv_hist(t)
+                if not tv_df.empty:
+                    tv_res = _calc_metrics_from_df(tv_df, sc)
+                    if tv_res is not None and (res is None or tv_res[6] > res[6]):
+                        res = tv_res
+
+            if res is not None:
+                p_cur, chg, rsi, sma, lo52, hi52, _ = res
+                prices[t] = p_cur
+                lo52m[t] = lo52
+                hi52m[t] = hi52
+                if chg is not None:
+                    changes[t] = chg
+                if rsi is not None:
+                    rsim[t] = rsi
+                if sma is not None:
+                    smam[t] = sma
+
     fx = {"USD": 1.0, "EUR": 1.08, "GBP": 1.27}
     for c in currencies:
         cu = str(c).strip().upper()
@@ -180,85 +249,3 @@ def fetch_annual_dividends(tickers):
             divs = tk.dividends
             if divs is not None and not divs.empty:
                 rec = divs[divs.index >= cutoff]
-                if not rec.empty:
-                    res[t] = float(rec.sum()) * sc
-        except Exception:
-            pass
-    return res
-def c_pnl(v):
-    if pd.isna(v) or str(v).strip() == "": return ""
-    try:
-        n = float(str(v).replace("%", "").replace("+", "").replace(",", ""))
-        return "color: #00e676; font-weight: bold;" if n > 0 else ("color: #ff5252; font-weight: bold;" if n < 0 else "")
-    except Exception: return ""
-
-def c_rsi(v):
-    if pd.isna(v) or str(v).strip() == "": return ""
-    try:
-        n = float(str(v).replace("%", ""))
-        return "color: #00e676; font-weight: bold;" if n <= 30 else ("color: #ff5252; font-weight: bold;" if n >= 70 else "")
-    except Exception: return ""
-
-f_price = lambda x: "" if (pd.isna(x) or x == "") else (f"{float(x):,.4f}" if abs(float(x)) < 2 else f"{float(x):,.2f}")
-f_shares = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):,.6f}".rstrip("0").rstrip(".")
-f_num2 = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):,.2f}"
-f_rsi = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):.1f}"
-f_sma = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):+.2f}%"
-f_pct = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):+.2f}%"
-
-def clean_table(df, fmt_map):
-    out = df.copy()
-    for col, fn in fmt_map.items():
-        if col in out.columns:
-            out[col] = out[col].apply(fn)
-    return out
-
-def compact_col_cfg(cols):
-    st.markdown("""
-    <style>
-    div[data-testid='stDataFrame'] [role='columnheader'] {
-        white-space: pre-line !important;
-        text-align: center !important;
-        line-height: 1.15 !important;
-        font-size: 13px !important;
-    }
-
-    /* 📱 TELEFON & TABLETĂ (detectare automată după ecran tactil SAU lățime mică) */
-    @media (max-width: 1024px), (pointer: coarse) {
-        .block-container {
-            padding-left: 0.35rem !important;
-            padding-right: 0.35rem !important;
-            padding-top: 0.6rem !important;
-            padding-bottom: 0.5rem !important;
-        }
-        [data-testid="stDataFrame"] {
-            font-size: 16px !important;
-        }
-        div[data-testid="stMetricValue"] {
-            font-size: 24px !important;
-        }
-    }
-    </style>
-    """, unsafe_allow_html=True)
-    cfg = {}
-    for c in cols:
-        if c == "Tiker":
-            cfg[c] = st.column_config.TextColumn(c, pinned=True, width="small")
-        elif c in ("Companie", "Monedă / Activ"):
-            cfg[c] = st.column_config.TextColumn(c, width="medium")
-        else:
-            cfg[c] = st.column_config.TextColumn(c, width="small")
-    return cfg
-
-def quick_del(df, req_cols, csv_path, key_prefix):
-    with st.expander("🗑️ Șterge o poziție rapid", expanded=False):
-        tks = df["Ticker"].astype(str).tolist() if not df.empty else []
-        if tks:
-            c1, c2 = st.columns((3, 1))
-            sel = c1.selectbox("Alege tikerul de șters:", tks, key=f"{key_prefix}_sel")
-            if c2.button("Confirmă ștergerea", type="primary", key=f"{key_prefix}_btn"):
-                ndf = df[df["Ticker"].astype(str) != sel].reindex(columns=req_cols)
-                ok = save_csv_permanent(ndf, csv_path)
-                st.success(f"✅ {sel} a fost șters!" if ok else "❌ Eroare la salvare pe GitHub!")
-                st.cache_data.clear()
-                st.rerun()
