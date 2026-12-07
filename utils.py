@@ -99,7 +99,6 @@ def get_meta(t):
     if not curr:
         curr = "EUR" if (t.endswith(".DE") or t.endswith(".MC") or "-EUR" in t) else ("GBP" if t.endswith(".L") else "USD")
     return str(comp), str(sec), str(curr).upper()
-
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_tv_hist(t):
     if not HAS_TV:
@@ -171,7 +170,6 @@ def fetch_data(tickers, currencies):
             except Exception:
                 pass
 
-            # Fallback TradingView dacă Yahoo nu are date sau are sub 200 de zile pentru SMA 200
             if res is None or res[6] < 200:
                 tv_df = _fetch_tv_hist(t)
                 if not tv_df.empty:
@@ -249,3 +247,82 @@ def fetch_annual_dividends(tickers):
             divs = tk.dividends
             if divs is not None and not divs.empty:
                 rec = divs[divs.index >= cutoff]
+                if not rec.empty:
+                    res[t] = float(rec.sum()) * sc
+        except Exception:
+            pass
+    return res
+def c_pnl(v):
+    if pd.isna(v) or str(v).strip() == "": return ""
+    try:
+        n = float(str(v).replace("%", "").replace("+", "").replace(",", ""))
+        return "color: #00e676; font-weight: bold;" if n > 0 else ("color: #ff5252; font-weight: bold;" if n < 0 else "")
+    except Exception: return ""
+
+def c_rsi(v):
+    if pd.isna(v) or str(v).strip() == "": return ""
+    try:
+        n = float(str(v).replace("%", ""))
+        return "color: #00e676; font-weight: bold;" if n <= 30 else ("color: #ff5252; font-weight: bold;" if n >= 70 else "")
+    except Exception: return ""
+
+f_price = lambda x: "" if (pd.isna(x) or x == "") else (f"{float(x):,.4f}" if abs(float(x)) < 2 else f"{float(x):,.2f}")
+f_shares = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):,.6f}".rstrip("0").rstrip(".")
+f_num2 = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):,.2f}"
+f_rsi = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):.1f}"
+f_sma = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):+.2f}%"
+f_pct = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):+.2f}%"
+
+def clean_table(df, fmt_map):
+    out = df.copy()
+    for col, fn in fmt_map.items():
+        if col in out.columns:
+            out[col] = out[col].apply(fn)
+    return out
+
+def compact_col_cfg(cols):
+    css = "<" + "style>" + """
+    div[data-testid='stDataFrame'] [role='columnheader'] {
+        white-space: pre-line !important;
+        text-align: center !important;
+        line-height: 1.15 !important;
+        font-size: 13px !important;
+    }
+    @media (max-width: 1024px), (pointer: coarse) {
+        .block-container {
+            padding-left: 0.35rem !important;
+            padding-right: 0.35rem !important;
+            padding-top: 0.6rem !important;
+            padding-bottom: 0.5rem !important;
+        }
+        [data-testid="stDataFrame"] {
+            font-size: 16px !important;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 24px !important;
+        }
+    }
+    """ + "<" + "/style>"
+    st.markdown(css, unsafe_allow_html=True)
+    cfg = {}
+    for c in cols:
+        if c == "Tiker":
+            cfg[c] = st.column_config.TextColumn(c, pinned=True, width="small")
+        elif c in ("Companie", "Monedă / Activ"):
+            cfg[c] = st.column_config.TextColumn(c, width="medium")
+        else:
+            cfg[c] = st.column_config.TextColumn(c, width="small")
+    return cfg
+
+def quick_del(df, req_cols, csv_path, key_prefix):
+    with st.expander("🗑️ Șterge o poziție rapid", expanded=False):
+        tks = df["Ticker"].astype(str).tolist() if not df.empty else []
+        if tks:
+            c1, c2 = st.columns((3, 1))
+            sel = c1.selectbox("Alege tikerul de șters:", tks, key=f"{key_prefix}_sel")
+            if c2.button("Confirmă ștergerea", type="primary", key=f"{key_prefix}_btn"):
+                ndf = df[df["Ticker"].astype(str) != sel].reindex(columns=req_cols)
+                ok = save_csv_permanent(ndf, csv_path)
+                st.success(f"✅ {sel} a fost șters!" if ok else "❌ Eroare la salvare pe GitHub!")
+                st.cache_data.clear()
+                st.rerun()
