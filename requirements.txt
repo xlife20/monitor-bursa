@@ -5,4 +5,4 @@ yfinance
 openpyxl
 deep-translator
 streamlit-searchbox
-tvdatafeed-enhanced
+tradingview-datafeed
