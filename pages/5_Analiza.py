@@ -26,6 +26,7 @@ RO_DICT = {
     "France": "Franța", "Spain": "Spania", "Netherlands": "Olanda", "Switzerland": "Elveția", "Canada": "Canada"
 }
 def tr_term(w): return RO_DICT.get(str(w).strip(), str(w).strip())
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_company_raw(tk, fallback_name="", fallback_sec="", fallback_curr="USD", lo52=None, hi52=None, pe_val="-"):
     t_obj = yf.Ticker(tk)
@@ -96,9 +97,11 @@ if st.sidebar.button("🔄 Actualizează prețurile live"): st.cache_data.clear(
 st.markdown("<h1 style='text-align:center;margin-top:4px;margin-bottom:0;'>🔍 Analiză</h1>", unsafe_allow_html=True)
 st.markdown("<br><br>", unsafe_allow_html=True)
 
-_, b_rsi, b_sma, _ = st.columns((2.5, 1.5, 1.5, 2.5))
+_, b_rsi, b_sma, b_top_up, b_top_down, _ = st.columns((1, 1.5, 1.5, 1.5, 1.5, 1))
 if b_rsi.button("📉 RSI < 30", use_container_width=True): st.session_state.an_flt = "rsi"
 if b_sma.button("📊 SMA200 <", use_container_width=True): st.session_state.an_flt = "sma"
+if b_top_up.button("🚀 TOP CREȘTERE", use_container_width=True): st.session_state.an_flt = "top_up"
+if b_top_down.button("🔻 TOP SCĂDERE", use_container_width=True): st.session_state.an_flt = "top_down"
 
 df = pd.read_csv(CSV_PATH).fillna("") if CSV_PATH.exists() else pd.DataFrame(columns=["Ticker", "Company", "Sector", "Avg Price", "Currency"])
 t_col = "Avg Price" if "Avg Price" in df.columns else "Target Price"
@@ -135,16 +138,21 @@ df["Div_Y"] = np.where((df["Current Price"] > 0) & (df["Div_Sh"] > 0), (df["Div_
 df["PE_Ratio"] = df["Ticker"].map(pe_map).fillna("")
 df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce")
 df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce")
-
 fyoc = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f"{float(x):.2f}%"
 f_avg = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f_price(x)
 
 if st.session_state.an_flt == "sma":
-    sub = df[df["SMA_Pct"].notna() & (df["SMA_Pct"] < 0)].sort_values(by="SMA_Pct", ascending=True).head(5).reset_index(drop=True)
-    st.subheader("📊 Top 5 Acțiuni sub SMA 200 (De la cea mai mare scădere)")
+    sub = df[df["SMA_Pct"].notna() & (df["SMA_Pct"] < 0)].sort_values(by="SMA_Pct", ascending=True).head(8).reset_index(drop=True)
+    st.subheader("📊 Top 8 Acțiuni sub SMA 200 (De la cea mai mare scădere)")
+elif st.session_state.an_flt == "top_up":
+    sub = df[df["XTB_P"].notna() & df["Day_Pct"].notna()].sort_values(by="Day_Pct", ascending=False).head(8).reset_index(drop=True)
+    st.subheader("🚀 Top 8 Creșteri Azi (Portofoliu XTB - Descrescător)")
+elif st.session_state.an_flt == "top_down":
+    sub = df[df["XTB_P"].notna() & df["Day_Pct"].notna()].sort_values(by="Day_Pct", ascending=True).head(8).reset_index(drop=True)
+    st.subheader("🔻 Top 8 Scăderi Azi (Portofoliu XTB - Crescător)")
 else:
-    sub = df[df["RSI"].notna() & (df["RSI"] < 30)].sort_values(by="RSI", ascending=True).head(5).reset_index(drop=True)
-    st.subheader("📉 Top 5 Acțiuni cu RSI < 30 (Crescător)")
+    sub = df[df["RSI"].notna() & (df["RSI"] < 30)].sort_values(by="RSI", ascending=True).head(8).reset_index(drop=True)
+    st.subheader("📉 Top 8 Acțiuni cu RSI < 30 (Crescător)")
 
 clicked_tk = None
 if sub.empty:
@@ -155,7 +163,8 @@ else:
     disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi %"]
     fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi %": f_pct}
     styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
-    ev = st.dataframe(styler, use_container_width=True, hide_index=True, height=230, on_select="rerun", selection_mode="single-row", column_config=compact_col_cfg(disp.columns))
+    tbl_h = 38 + len(sub) * 35
+    ev = st.dataframe(styler, use_container_width=True, hide_index=True, height=tbl_h, on_select="rerun", selection_mode="single-row", column_config=compact_col_cfg(disp.columns))
     if ev and ev.selection and ev.selection.rows:
         r_idx = next(iter(ev.selection.rows))
         if r_idx < len(sub):
