@@ -98,7 +98,6 @@ def render_company_card(d):
         m3.metric("Randament Dividend", d["DivYield"])
         m4.metric("Min / Max 52 Săptămâni", d["Range52"])
         st.write(d["Summary"])
-
 n1, n2, n3, n4, n5 = st.columns(5)
 if n1.button("⬅️ Meniu Principal", use_container_width=True): st.switch_page("app.py")
 if n2.button("📈 Portofoliu XTB", use_container_width=True): st.switch_page("pages/1_Portofoliu_XTB.py")
@@ -156,15 +155,9 @@ df["Div_Y"] = np.where((df["Current Price"] > 0) & (df["Div_Sh"] > 0), (df["Div_
 df["PE_Ratio"] = df["Ticker"].map(pe_map).fillna("")
 df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce")
 df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce")
-
 fyoc = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f"{float(x):.2f}%"
 f_avg = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f_price(x)
-
-def f_chg_val(x):
-    if pd.isna(x) or x == "": return ""
-    v = float(x)
-    s = "+" if v > 0 else ("-" if v < 0 else "")
-    return f"{s}{f_price(abs(v))}"
+f_chg_val = lambda x: "" if (pd.isna(x) or x == "") else f"{abs(float(x)):.2f}"
 
 if st.session_state.an_flt == "sma":
     sub = df[df["SMA_Pct"].notna() & (df["SMA_Pct"] < 0)].sort_values(by="SMA_Pct", ascending=True).head(8).reset_index(drop=True)
@@ -207,4 +200,3 @@ if all_tks:
         _, r_m = next(v_sorted[v_sorted["Ticker"].astype(str) == target_tk].iterrows())
         det_raw = get_company_raw(target_tk, str(r_m["Company"]), str(r_m["Sector"]), str(r_m["Currency"]), r_m["Low_52W"], r_m["High_52W"], str(r_m["PE_Ratio"] or "-"))
         render_company_card(det_raw)
-
