@@ -87,16 +87,29 @@ c7.metric("Pierdere Totală (Neg.)", f"{gl:,.2f} {tc}", f"-{len(v[v['PnL'] < 0])
 
 f_earn = lambda x: "" if (pd.isna(x) or x == "") else f"{float(x):,.4f}"
 
+def c_activ_drop(row):
+    ret_val = float(row.get("Ret", 0.0))
+    if ret_val <= -15.0:
+        return "color: #00e676; font-weight: bold;"
+    if ret_val <= -10.0:
+        return "color: #ffd700; font-weight: bold;"
+    return ""
+
 if not v.empty:
-    cols = ["Ticker", "Company", "Sector", "Shares", "Buy Price", "RSI", "SMA_Pct", "Current Price", "Currency", "Inv", "Mkt", "Div", "PnL", "Ret", "Wgt"]
+    cols = ["Ticker", "Company", "Shares", "RSI", "SMA_Pct", "Buy Price", "Current Price", "Inv", "Mkt", "Div", "PnL", "Ret", "Wgt"]
     disp = v.reindex(columns=cols).copy()
-    disp.columns = ["Tiker", "Monedă / Activ", "Categ.", "Cantit.", "Preț\nmediu", "RSI\n(14)", "vs SMA\n200 %", "Preț\ncurent", "Mon.", "Valoare\ninvestită", "Valoare\npiață", "Recomp.\nEarn", "Profit /\nPierdere", "Rand.\n%", "Pond.\n%"]
-    fmt = {"Cantit.": f_shares, "Preț\nmediu": f_price, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "Preț\ncurent": f_price, "Valoare\ninvestită": f_num2, "Valoare\npiață": f_num2, "Recomp.\nEarn": f_earn, "Profit /\nPierdere": f_num2, "Rand.\n%": f_pct, "Pond.\n%": f_pct}
-    styler = clean_table(disp, fmt).style.map(c_pnl, subset=["Profit /\nPierdere", "Rand.\n%", "vs SMA\n200 %"]).map(c_rsi, subset=["RSI\n(14)"])
+    disp.columns = ["Tiker", "Monedă / Activ", "Cantit.", "RSI\n(14)", "vs SMA\n200 %", "Preț\nmediu", "Preț\ncurent", "Valoare\ninvestită", "Valoare\npiață", "Recomp.\nEarn", "Profit /\nPierdere", "Rand.\n%", "Pond.\n%"]
+    fmt = {"Cantit.": f_shares, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "Preț\nmediu": f_price, "Preț\ncurent": f_price, "Valoare\ninvestită": f_num2, "Valoare\npiață": f_num2, "Recomp.\nEarn": f_earn, "Profit /\nPierdere": f_num2, "Rand.\n%": f_pct, "Pond.\n%": f_pct}
+    activ_styles = pd.Series([c_activ_drop(r) for _, r in v.iterrows()], index=disp.index)
+    styler = (
+        clean_table(disp, fmt)
+        .style.map(c_pnl, subset=["Profit /\nPierdere", "Rand.\n%", "vs SMA\n200 %"])
+        .map(c_rsi, subset=["RSI\n(14)"])
+        .apply(lambda _: activ_styles, subset=["Monedă / Activ"])
+    )
     h_main = min((len(disp) + 1) * 35 + 8, 380)
     st.dataframe(styler, use_container_width=True, hide_index=True, height=h_main, column_config=compact_col_cfg(disp.columns))
     quick_del(df, req, CSV_PATH, "krk")
-
 st.divider()
 st.subheader("📜 Istoric Achiziții și Preț Mediu pe Monedă")
 
