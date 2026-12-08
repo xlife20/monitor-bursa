@@ -10,7 +10,20 @@ st.set_page_config(page_title="Analiză", layout="wide")
 BASE = Path(__file__).resolve().parent.parent
 CSV_PATH, XTB_PATH = BASE / "watchlist.csv", BASE / "portfolio.csv"
 
-st.markdown("<style>div[data-testid='stButton'] button p {font-size: 15px !important; font-weight: 700 !important;}</style>", unsafe_allow_html=True)
+st.markdown("""
+<style>
+div[data-testid='stButton'] button p {font-size: 15px !important; font-weight: 700 !important;}
+/* TOP CRESTERE - text verde */
+div[data-testid='stHorizontalBlock'] > div:nth-child(4) div[data-testid='stButton'] button p {
+    color: #00e676 !important;
+}
+/* TOP SCADERE - text rosu */
+div[data-testid='stHorizontalBlock'] > div:nth-child(5) div[data-testid='stButton'] button p {
+    color: #ff5252 !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 if "an_flt" not in st.session_state: st.session_state.an_flt = "rsi"
 
 RO_DICT = {
@@ -85,6 +98,7 @@ def render_company_card(d):
         m3.metric("Randament Dividend", d["DivYield"])
         m4.metric("Min / Max 52 Săptămâni", d["Range52"])
         st.write(d["Summary"])
+
 n1, n2, n3, n4, n5 = st.columns(5)
 if n1.button("⬅️ Meniu Principal", use_container_width=True): st.switch_page("app.py")
 if n2.button("📈 Portofoliu XTB", use_container_width=True): st.switch_page("pages/1_Portofoliu_XTB.py")
@@ -100,8 +114,8 @@ st.markdown("<br><br>", unsafe_allow_html=True)
 _, b_rsi, b_sma, b_top_up, b_top_down, _ = st.columns((1, 1.5, 1.5, 1.5, 1.5, 1))
 if b_rsi.button("📉 RSI < 30", use_container_width=True): st.session_state.an_flt = "rsi"
 if b_sma.button("📊 SMA200 <", use_container_width=True): st.session_state.an_flt = "sma"
-if b_top_up.button("🚀 TOP CREȘTERE", use_container_width=True): st.session_state.an_flt = "top_up"
-if b_top_down.button("🔻 TOP SCĂDERE", use_container_width=True): st.session_state.an_flt = "top_down"
+if b_top_up.button("TOP CRESTERE", use_container_width=True): st.session_state.an_flt = "top_up"
+if b_top_down.button("TOP SCADERE", use_container_width=True): st.session_state.an_flt = "top_down"
 
 df = pd.read_csv(CSV_PATH).fillna("") if CSV_PATH.exists() else pd.DataFrame(columns=["Ticker", "Company", "Sector", "Avg Price", "Currency"])
 t_col = "Avg Price" if "Avg Price" in df.columns else "Target Price"
@@ -129,6 +143,10 @@ df["XTB_P"] = df["Ticker"].astype(str).str.upper().map(xtb_avg)
 df[t_col] = np.where(df["XTB_P"].notna(), df["XTB_P"], df[t_col]).astype(float)
 df["Current Price"] = pd.to_numeric(df["Ticker"].map(prices), errors="coerce").astype(float)
 df["Day_Pct"] = pd.to_numeric(df["Ticker"].map(changes), errors="coerce").astype(float)
+
+prev_close = np.where((1 + df["Day_Pct"] / 100.0) != 0, df["Current Price"] / (1 + df["Day_Pct"] / 100.0), np.nan)
+df["Day_Val"] = np.where(df["Current Price"].notna() & df["Day_Pct"].notna(), df["Current Price"] - prev_close, np.nan).astype(float)
+
 df["RSI"] = pd.to_numeric(df["Ticker"].map(rsim), errors="coerce").astype(float)
 df["SMA200"] = pd.to_numeric(df["Ticker"].map(smam), errors="coerce").astype(float)
 df["SMA_Pct"] = np.where(df["SMA200"].notna() & (df["SMA200"] != 0), (df["Current Price"] - df["SMA200"]) / df["SMA200"] * 100, np.nan).astype(float)
@@ -138,18 +156,25 @@ df["Div_Y"] = np.where((df["Current Price"] > 0) & (df["Div_Sh"] > 0), (df["Div_
 df["PE_Ratio"] = df["Ticker"].map(pe_map).fillna("")
 df["Low_52W"] = pd.to_numeric(df["Ticker"].map(lo_map), errors="coerce")
 df["High_52W"] = pd.to_numeric(df["Ticker"].map(hi_map), errors="coerce")
+
 fyoc = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f"{float(x):.2f}%"
 f_avg = lambda x: "" if (pd.isna(x) or x == "" or float(x) <= 0) else f_price(x)
+
+def f_chg_val(x):
+    if pd.isna(x) or x == "": return ""
+    v = float(x)
+    s = "+" if v > 0 else ("-" if v < 0 else "")
+    return f"{s}{f_price(abs(v))}"
 
 if st.session_state.an_flt == "sma":
     sub = df[df["SMA_Pct"].notna() & (df["SMA_Pct"] < 0)].sort_values(by="SMA_Pct", ascending=True).head(8).reset_index(drop=True)
     st.subheader("📊 Top 8 Acțiuni sub SMA 200 (De la cea mai mare scădere)")
 elif st.session_state.an_flt == "top_up":
     sub = df[df["XTB_P"].notna() & df["Day_Pct"].notna()].sort_values(by="Day_Pct", ascending=False).head(8).reset_index(drop=True)
-    st.subheader("🚀 Top 8 Creșteri Azi (Portofoliu XTB - Descrescător)")
+    st.markdown("<h3><span style='color:#00e676;'>TOP CRESTERE</span> - Top 8 Azi (Portofoliu XTB - Descrescător)</h3>", unsafe_allow_html=True)
 elif st.session_state.an_flt == "top_down":
     sub = df[df["XTB_P"].notna() & df["Day_Pct"].notna()].sort_values(by="Day_Pct", ascending=True).head(8).reset_index(drop=True)
-    st.subheader("🔻 Top 8 Scăderi Azi (Portofoliu XTB - Crescător)")
+    st.markdown("<h3><span style='color:#ff5252;'>TOP SCADERE</span> - Top 8 Azi (Portofoliu XTB - Crescător)</h3>", unsafe_allow_html=True)
 else:
     sub = df[df["RSI"].notna() & (df["RSI"] < 30)].sort_values(by="RSI", ascending=True).head(8).reset_index(drop=True)
     st.subheader("📉 Top 8 Acțiuni cu RSI < 30 (Crescător)")
@@ -158,11 +183,11 @@ clicked_tk = None
 if sub.empty:
     st.info("Nicio acțiune nu îndeplinește criteriul selectat în acest moment.")
 else:
-    cols = ["Ticker", "Company", "Currency", "Sector", "vs_Target", t_col, "Current Price", "Low_52W", "High_52W", "PE_Ratio", "Div_Y", "RSI", "SMA_Pct", "Day_Pct"]
+    cols = ["Ticker", "Company", "Currency", "Sector", "vs_Target", t_col, "Current Price", "Low_52W", "High_52W", "PE_Ratio", "Div_Y", "RSI", "SMA_Pct", "Day_Val", "Day_Pct"]
     disp = sub.reindex(columns=cols).copy()
-    disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi %"]
-    fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi %": f_pct}
-    styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
+    disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi", "Var.\nazi %"]
+    fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi": f_chg_val, "Var.\nazi %": f_pct}
+    styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
     tbl_h = 38 + len(sub) * 35
     ev = st.dataframe(styler, use_container_width=True, hide_index=True, height=tbl_h, on_select="rerun", selection_mode="single-row", column_config=compact_col_cfg(disp.columns))
     if ev and ev.selection and ev.selection.rows:
@@ -182,3 +207,4 @@ if all_tks:
         _, r_m = next(v_sorted[v_sorted["Ticker"].astype(str) == target_tk].iterrows())
         det_raw = get_company_raw(target_tk, str(r_m["Company"]), str(r_m["Sector"]), str(r_m["Currency"]), r_m["Low_52W"], r_m["High_52W"], str(r_m["PE_Ratio"] or "-"))
         render_company_card(det_raw)
+
