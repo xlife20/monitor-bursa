@@ -180,7 +180,17 @@ else:
     disp = sub.reindex(columns=cols).copy()
     disp.columns = ["Tiker", "Companie", "Mon.", "Sector", "vs Preț\nmediu %", "Preț\nmediu", "Preț\ncurent", "Min 52\nsăpt.", "Max 52\nsăpt.", "P/E\nRatio", "Divid.\nAN %", "RSI\n(14)", "vs SMA\n200 %", "Var.\nazi", "Var.\nazi %"]
     fmt = {"Preț\nmediu": f_avg, "Preț\ncurent": f_price, "Min 52\nsăpt.": f_price, "Max 52\nsăpt.": f_price, "Divid.\nAN %": fyoc, "RSI\n(14)": f_rsi, "vs SMA\n200 %": f_sma, "vs Preț\nmediu %": f_pct, "Var.\nazi": f_chg_val, "Var.\nazi %": f_pct}
-    styler = clean_table(disp, fmt).style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi", "Var.\nazi %"]).map(c_rsi, subset=["RSI\n(14)"])
+
+    def style_var_azi(row):
+        c_val = c_pnl(row["Var.\nazi %"])
+        return [c_val if col == "Var.\nazi" else "" for col in row.index]
+
+    styler = (
+        clean_table(disp, fmt)
+        .style.map(c_pnl, subset=["vs Preț\nmediu %", "vs SMA\n200 %", "Var.\nazi %"])
+        .apply(style_var_azi, axis=1)
+        .map(c_rsi, subset=["RSI\n(14)"])
+    )
     tbl_h = 38 + len(sub) * 35
     ev = st.dataframe(styler, use_container_width=True, hide_index=True, height=tbl_h, on_select="rerun", selection_mode="single-row", column_config=compact_col_cfg(disp.columns))
     if ev and ev.selection and ev.selection.rows:
