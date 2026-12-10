@@ -1,42 +1,44 @@
 Ticker,Company,Sector,Shares,Buy Price,Current Price,Currency,Dividends EUR
-ABF.L,Associated British Foods,Consumer Staples,2.0,18.8325,19.565,GBP,1.92
-ARE,Alexandria Real Estate,Real Estate,7.0,58.885,38.58,USD,15.9
-BATS.L,British American Tobacco,Consumer Staples,2.0,30.5,46.71,GBP,9.83
-BMY,Bristol-Myers Squibb,Healthcare,0.5,43.76,64.65,USD,1.11
-CCCC,C4 Therapeutics,Healthcare,11.0,2.2145,3.26,USD,0.0
-CMCSA,Comcast,Communication Services,6.0,24.7683,25.14,USD,4.17
-COPX.L,Global X Copper Miners ETF,ETF,0.3536,55.477,49.025,USD,0.0
-EGLN.L,iShares Physical Gold ETC,Commodities,0.5,63.19,67.05,USD,0.0
-F,Ford Motor,Consumer Discretionary,2.0,9.15,12.17,USD,1.82
-GLAD,Gladstone Capital,Financials,12.0,18.1103,17.74,USD,1.69
-ICU,SeaStar Medical,Healthcare,2.0,5.677,0.82,USD,0.0
-INTC,Intel,Technology,3.0,19.81,55.31,USD,0.0
-ISLN.L,iShares Physical Silver ETC,Commodities,1.869,50.0233,42.6875,USD,0.0
-KHC,Kraft Heinz,Consumer Staples,5.0,23.652,25.85,USD,4.58
-LYB,LyondellBasell,Materials,5.5,51.3891,53.72,USD,25.61
-MCD,McDonald's,Consumer Discretionary,0.25,278.0,286.5,USD,0.68
-MPW,Medical Properties Trust,Real Estate,3.0,4.74,1.94,USD,1.1
-NKE,Nike,Consumer Discretionary,1.4001,48.6518,34.38,USD,1.39
-NVO,Novo Nordisk,Healthcare,5.0,43.413,40.86,USD,6.17
-O,Realty Income,Real Estate,1.0,57.195,59.95,USD,3.38
-OXY,Occidental Petroleum,Energy,0.5,40.03,54.85,USD,0.5
-PEP,PepsiCo,Consumer Staples,0.3,134.83,137.96,USD,1.85
-PFE,Pfizer,Healthcare,2.0,23.625,28.69,USD,3.84
-RHM.DE,Rheinmetall,Industrials,0.2,923.8434,777.6,EUR,0.35
-SAB.MC,Banco Sabadell,Financials,4.0,2.97,3.537,EUR,1.62
-SGLD.L,Invesco Physical Gold ETC,Commodities,0.0731,366.9931,361.47,USD,0.0
-SOFI,SoFi Technologies,Financials,1.0,18.67,12.69,USD,0.0
-SPYD.DE,SPDR S&P US Dividend Aristocrats,ETF,0.75,68.0133,83.16,EUR,1.86
-SXR8.DE,iShares Core S&P 500 ETF,ETF,0.0395,601.5084,717.22,EUR,0.0
-SXRV.DE,iShares NASDAQ 100 ETF,ETF,0.0187,1138.3936,1397.6,EUR,0.0
-TGT,Target,Consumer Discretionary,0.25,87.12,177.34,USD,1.0
+4GLD.DE,DT.BOERSE COM. XETRA-GOLD,Acțiuni / Altele,0.1327,111.84,111.75,EUR,0.0
+ABF.L,Associated British Foods,Consumer Staples,2.0,18.8325,18.495,GBP,1.92
+ARE,Alexandria Real Estate,Real Estate,7.0,58.885,38.14,USD,15.9
+BATS.L,British American Tobacco,Consumer Staples,2.0,30.5,45.57,GBP,9.83
+BMY,Bristol-Myers Squibb,Healthcare,0.5,43.76,62.32,USD,1.11
+CCCC,C4 Therapeutics,Healthcare,11.0,2.2145,3.45,USD,0.0
+CMCSA,Comcast,Communication Services,6.0,24.7683,27.16,USD,4.17
+COPX.L,Global X Copper Miners ETF,ETF,0.3536,55.477,49.8,USD,0.0
+EGLN.L,iShares Physical Gold ETC,Commodities,0.5,63.19,67.38,USD,0.0
+F,Ford Motor,Consumer Discretionary,2.0,9.15,11.52,USD,1.82
+FGEA.DE,Fidelity Gl.Quality Income ETFR,ETF,2.5332,5.8608,5.851,EUR,0.0
+GLAD,Gladstone Capital,Financials,12.0,18.1103,17.49,USD,1.69
+ICU,SeaStar Medical,Healthcare,2.0,5.677,0.57,USD,0.0
+INTC,Intel,Technology,3.0,19.81,57.54,USD,0.0
+ISLN.L,iShares Physical Silver ETC,Commodities,1.869,50.0233,43.23,USD,0.0
+KHC,Kraft Heinz,Consumer Staples,5.0,23.652,24.62,USD,4.58
+LYB,LyondellBasell,Materials,5.5,51.3891,53.01,USD,25.61
+MCD,McDonald's,Consumer Discretionary,0.25,278.0,282.2,USD,0.68
+MPW,Medical Properties Trust,Real Estate,3.0,4.74,1.87,USD,1.1
+NKE,Nike,Consumer Discretionary,1.4001,48.6518,35.26,USD,1.39
+NVO,Novo Nordisk,Healthcare,5.0,43.413,41.49,USD,6.17
+O,Realty Income,Real Estate,1.0,57.195,59.3,USD,3.38
+OXY,Occidental Petroleum,Energy,0.5,40.03,54.39,USD,0.5
+PEP,PepsiCo,Consumer Staples,0.3,134.83,136.43,USD,1.85
+PFE,Pfizer,Healthcare,2.0,23.625,28.37,USD,3.84
+RHM.DE,Rheinmetall,Industrials,0.2,923.8434,792.8,EUR,0.35
+SAB.MC,Banco Sabadell,Financials,4.0,2.97,3.523,EUR,1.62
+SGLD.L,Invesco Physical Gold ETC,Commodities,0.0731,366.9931,363.13,USD,0.0
+SOFI,SoFi Technologies,Financials,1.0,18.67,13.31,USD,0.0
+SPYD.DE,SPDR S&P US Dividend Aristocrats,ETF,0.75,68.0133,82.23,EUR,1.86
+SXR8.DE,iShares Core S&P 500 ETF,ETF,0.0609,643.6448,717.14,EUR,0.0
+TGT,Target,Consumer Discretionary,0.25,87.12,171.78,USD,1.0
 TISG.MI,The Italian Sea Group,Industrials,6.0,1.75,0.602,EUR,0.0
-UGI,UGI Corporation,Utilities,2.0,31.885,33.27,USD,3.32
-URNU.DE,Global X Uranium ETF,ETF,0.9023,19.1915,15.578,EUR,0.0
-VBTC.DE,VanEck Bitcoin ETN,Crypto / ETN,2.0,30.584,22.894,EUR,0.0
-VETH.DE,VanEck Ethereum ETN,Crypto / ETN,9.0,10.6444,8.0315,EUR,0.0
-VICI,VICI Properties,Real Estate,3.0,29.07,24.53,USD,3.98
-VT0P.DE,VanEck Crypto Leaders ETN,Crypto / ETN,12.0,5.7411,4.7362,EUR,0.0
-VZ,Verizon,Communication Services,1.0,40.45,48.99,USD,2.06
-YYAI,AiRWA,Technology,0.0375,1198.8213,0.634,USD,0.0
-ZTS,Zoetis,Healthcare,1.0,85.07,83.32,USD,0.79
+UGI,UGI Corporation,Utilities,2.0,31.885,33.31,USD,3.32
+URNU.DE,Global X Uranium ETF,ETF,0.9023,19.1915,15.986,EUR,0.0
+VBTC.DE,VanEck Bitcoin ETN,Crypto / ETN,2.0,30.584,23.282,EUR,0.0
+VETH.DE,VanEck Ethereum ETN,Crypto / ETN,9.0,10.6444,8.151,EUR,0.0
+VGWE.DE,Vang.FTSE A.-Wo.Hi.Di.Yi.U.ETFR,ETF,0.154,96.38,96.36,EUR,0.0
+VICI,VICI Properties,Real Estate,3.0,29.07,24.32,USD,3.98
+VT0P.DE,VanEck Crypto Leaders ETN,Crypto / ETN,12.0,5.7411,4.8596,EUR,0.0
+VZ,Verizon,Communication Services,1.0,40.45,48.38,USD,2.06
+YYAI,AiRWA,Technology,0.0375,1198.8213,0.6744,USD,0.0
+ZTS,Zoetis,Healthcare,1.0,85.07,83.36,USD,0.79
