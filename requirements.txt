@@ -5,4 +5,4 @@ yfinance
 openpyxl
 deep-translator
 streamlit-searchbox
-tradingview-datafeed
+git+https://github.com/rongardF/tvdatafeed.git
